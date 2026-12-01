@@ -2,19 +2,12 @@
 
 ## Pregúntale a los datos
 
-Desplegar `supabase functions deploy ask-data` en el proyecto correspondiente.
-La función requiere SUPABASE_URL y SUPABASE_ANON_KEY (variables estándar de
-Supabase), un JWT válido y las RPC existentes con autorización de lectores.
-No utiliza service_role, SQL dinámico, un proveedor de IA ni claves de IA.
-Solo invoca jcv_resumen_bienestar o jcv_dimension con el JWT del solicitante.
-No guarda preguntas, audio ni respuestas. No agregar logs del cuerpo de petición.
-
-El alcance inicial es búsqueda de dimensión por palabras y presentación literal
-de agregados, no un asistente generativo. La fuente se elige explícitamente;
-edad y municipio son null. No interpreta filtros, comparaciones ni causalidad
-en el texto; la respuesta informa esta limitación. Las consultas sin tema
-reconocido reciben orientación, sin consulta a datos. Un despliegue público debe
-definir límites de uso y revisar los permisos de las RPC en el proyecto real.
+La pantalla `lib/screens/preguntas_page.dart` usa la Edge Function `ask`; su
+contrato, despliegue y pruebas están en `ASK.md`. La versión anterior,
+`ask-data` (búsqueda por palabras sin IA), se retiró del repositorio porque
+ninguna pantalla la usaba. Si sigue desplegada, hay que borrarla para no dejar
+un endpoint sin mantenimiento:
+`npx supabase functions delete ask-data --project-ref <ref-del-proyecto>`.
 
 La voz usa speech_to_text 7.5: frase breve, permiso al pulsar el micrófono,
 transcripción editable y envío manual por el mismo flujo. Configuración basada
