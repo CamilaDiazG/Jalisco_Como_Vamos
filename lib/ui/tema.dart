@@ -115,10 +115,8 @@ ThemeData temaJcv() {
   );
 
   return base.copyWith(
-    textTheme: GoogleFonts.figtreeTextTheme(base.textTheme).apply(
-      bodyColor: Marca.tinta,
-      displayColor: Marca.tinta,
-    ),
+    textTheme: GoogleFonts.figtreeTextTheme(base.textTheme)
+        .apply(bodyColor: Marca.tinta, displayColor: Marca.tinta),
     pageTransitionsTheme: transicion,
     appBarTheme: AppBarTheme(
       backgroundColor: Colors.white,

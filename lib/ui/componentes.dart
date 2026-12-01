@@ -108,9 +108,17 @@ class AvisoEnLinea extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (fondo, color, iconoBase) = switch (tipo) {
-      TipoAviso.error => (Marca.errorClaro, Marca.error, Icons.cloud_off_outlined),
+      TipoAviso.error => (
+        Marca.errorClaro,
+        Marca.error,
+        Icons.cloud_off_outlined,
+      ),
       TipoAviso.info => (Marca.azulClaro, Marca.azul, Icons.info_outline),
-      TipoAviso.exito => (Marca.azulClaro, Marca.azul, Icons.check_circle_outline),
+      TipoAviso.exito => (
+        Marca.azulClaro,
+        Marca.azul,
+        Icons.check_circle_outline,
+      ),
     };
     return Semantics(
       liveRegion: true,
@@ -130,7 +138,10 @@ class AvisoEnLinea extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(titulo, style: estilo(14, peso: FontWeight.w700, color: color)),
+                    Text(
+                      titulo,
+                      style: estilo(14, peso: FontWeight.w700, color: color),
+                    ),
                     if (mensaje != null) ...[
                       const SizedBox(height: Espacio.xs),
                       Text(mensaje!, style: estilo(14, color: Marca.tinta)),
@@ -174,9 +185,10 @@ class _EsqueletoState extends State<Esqueleto>
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
     child: FadeTransition(
-      opacity: Tween(begin: 0.45, end: 1.0).animate(
-        CurvedAnimation(parent: _control, curve: Curves.easeInOut),
-      ),
+      opacity: Tween(
+        begin: 0.45,
+        end: 1.0,
+      ).animate(CurvedAnimation(parent: _control, curve: Curves.easeInOut)),
       child: Container(
         width: widget.ancho,
         height: widget.alto,
@@ -305,7 +317,10 @@ class Aparecer extends StatelessWidget {
       ),
       builder: (_, t, hijo) => Opacity(
         opacity: t,
-        child: Transform.translate(offset: Offset(0, 12 * (1 - t)), child: hijo),
+        child: Transform.translate(
+          offset: Offset(0, 12 * (1 - t)),
+          child: hijo,
+        ),
       ),
       child: child,
     );

@@ -1,7 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../ui/componentes.dart';
+import '../ui/tema.dart';
+import 'aviso_privacidad.dart';
 import 'mensajes_auth.dart';
+
+const _mensajeConexion =
+    'No se pudo conectar. Revisa tu conexión e intenta nuevamente.';
+
+bool _correoValido(String correo) =>
+    RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(correo);
 
 class LoginPage extends StatefulWidget {
   final String? aviso;
@@ -12,14 +21,12 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
-  static const _azul = Color(0xFF003E79);
   final _form = GlobalKey<FormState>();
   final _correo = TextEditingController();
   final _password = TextEditingController();
   bool _ocupado = false;
   bool _ocultarPassword = true;
   String? _error;
-  String? _notice;
 
   @override
   void dispose() {
@@ -55,51 +62,420 @@ class _LoginPageState extends State<LoginPage> {
       setState(() => _error = mensajeAuth(error));
     } catch (_) {
       if (!mounted) return;
-      setState(
-        () => _error =
-            'No se pudo conectar. Revisa tu conexión e intenta nuevamente.',
-      );
+      setState(() => _error = _mensajeConexion);
     } finally {
       if (mounted) setState(() => _ocupado = false);
     }
   }
 
-  Future<void> _registrarTec() async {
-    if (_ocupado || !_form.currentState!.validate()) return;
-    final email = _correo.text.trim().toLowerCase();
-    final domain = email.split('@').last;
-    if (domain != 'tec.mx' && !domain.endsWith('.tec.mx')) {
-      setState(() => _error = 'Usa tu correo institucional Tec.');
-      return;
-    }
-    if (_password.text.length < 12) {
-      setState(() => _error = 'Crea una contraseña de al menos 12 caracteres.');
-      return;
-    }
+  void _recuperar() => mostrarPanel<void>(
+    context,
+    titulo: 'Recuperar contraseña',
+    contenido: (_) => _RecuperarContrasena(correoInicial: _correo.text.trim()),
+  );
+
+  void _solicitarAcceso() => mostrarPanel<void>(
+    context,
+    titulo: 'Solicitar acceso',
+    contenido: (_) => const _SolicitarAcceso(),
+  );
+
+  Widget _avisoError() {
+    final error = _error ?? widget.aviso;
+    if (error == null) return const SizedBox.shrink();
+    final esConexion = error == _mensajeConexion;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Espacio.l),
+      child: AvisoEnLinea(
+        titulo: esConexion ? 'No se pudo conectar' : error,
+        mensaje: esConexion
+            ? 'Revisa tu conexión a internet e inténtalo de nuevo.'
+            : null,
+        icono: esConexion ? Icons.cloud_off_outlined : Icons.error_outline,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: 468,
+                  minHeight: constraints.maxHeight,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: Espacio.xl),
+                  child: Form(
+                    key: _form,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const SizedBox(height: Espacio.xl),
+                            const Align(
+                              alignment: Alignment.centerLeft,
+                              child: LogoJcv(alto: 44),
+                            ),
+                            const SizedBox(height: Espacio.xxl + Espacio.s),
+                            Text(
+                              'Te damos la bienvenida',
+                              style: estilo(32, peso: FontWeight.w800),
+                            ),
+                            const SizedBox(height: Espacio.s),
+                            Text(
+                              'Inicia sesión para consultar los resultados de la encuesta.',
+                              style: estilo(15, color: Marca.secundario),
+                            ),
+                            const SizedBox(height: Espacio.xl),
+                            const EtiquetaCampo('Correo electrónico'),
+                            TextFormField(
+                              controller: _correo,
+                              enabled: !_ocupado,
+                              keyboardType: TextInputType.emailAddress,
+                              textInputAction: TextInputAction.next,
+                              autocorrect: false,
+                              autofillHints: const [AutofillHints.username],
+                              style: estilo(16),
+                              decoration: InputDecoration(
+                                hintText: 'nombre@correo.com',
+                                filled: true,
+                                fillColor: _ocupado
+                                    ? Marca.superficie
+                                    : Colors.white,
+                              ),
+                              validator: (value) {
+                                final correo = value?.trim() ?? '';
+                                if (correo.isEmpty) return 'Escribe tu correo.';
+                                if (!_correoValido(correo)) {
+                                  return 'Revisa tu correo. Debe tener el formato nombre@correo.com.';
+                                }
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: Espacio.l),
+                            const EtiquetaCampo('Contraseña'),
+                            TextFormField(
+                              controller: _password,
+                              enabled: !_ocupado,
+                              obscureText: _ocultarPassword,
+                              autocorrect: false,
+                              enableSuggestions: false,
+                              textInputAction: TextInputAction.done,
+                              autofillHints: const [AutofillHints.password],
+                              onFieldSubmitted: (_) => _entrar(),
+                              style: estilo(16),
+                              decoration: InputDecoration(
+                                filled: true,
+                                fillColor: _ocupado
+                                    ? Marca.superficie
+                                    : Colors.white,
+                                suffixIcon: IconButton(
+                                  tooltip: _ocultarPassword
+                                      ? 'Mostrar contraseña'
+                                      : 'Ocultar contraseña',
+                                  onPressed: _ocupado
+                                      ? null
+                                      : () => setState(
+                                          () => _ocultarPassword =
+                                              !_ocultarPassword,
+                                        ),
+                                  icon: Icon(
+                                    _ocultarPassword
+                                        ? Icons.visibility_outlined
+                                        : Icons.visibility_off_outlined,
+                                  ),
+                                ),
+                              ),
+                              validator: (value) =>
+                                  value == null || value.isEmpty
+                                  ? 'Escribe tu contraseña.'
+                                  : null,
+                            ),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton(
+                                style: TextButton.styleFrom(
+                                  padding: EdgeInsets.zero,
+                                ),
+                                onPressed: _ocupado ? null : _recuperar,
+                                child: const Text('¿Olvidaste tu contraseña?'),
+                              ),
+                            ),
+                          ],
+                        ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const SizedBox(height: Espacio.xl),
+                            _avisoError(),
+                            FilledButton(
+                              onPressed: _ocupado ? null : _entrar,
+                              child: AnimatedSwitcher(
+                                duration: Movimiento.corto,
+                                child: _ocupado
+                                    ? const Row(
+                                        key: ValueKey('entrando'),
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          SizedBox(
+                                            width: 18,
+                                            height: 18,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                          SizedBox(width: Espacio.m),
+                                          Text('Entrando…'),
+                                        ],
+                                      )
+                                    : const Text(
+                                        'Entrar',
+                                        key: ValueKey('entrar'),
+                                      ),
+                              ),
+                            ),
+                            const SizedBox(height: Espacio.s),
+                            Wrap(
+                              alignment: WrapAlignment.center,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                  '¿No tienes acceso?',
+                                  style: estilo(14, color: Marca.secundario),
+                                ),
+                                TextButton(
+                                  onPressed: _ocupado ? null : _solicitarAcceso,
+                                  child: const Text('Solicitar acceso'),
+                                ),
+                              ],
+                            ),
+                            Center(
+                              child: TextButton(
+                                onPressed: () =>
+                                    mostrarAvisoPrivacidad(context),
+                                child: Text(
+                                  'Aviso de privacidad',
+                                  style: estilo(13, color: Marca.secundario)
+                                      .copyWith(
+                                        decoration: TextDecoration.underline,
+                                        decorationColor: Marca.secundario,
+                                      ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: Espacio.l),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RecuperarContrasena extends StatefulWidget {
+  final String correoInicial;
+  const _RecuperarContrasena({required this.correoInicial});
+
+  @override
+  State<_RecuperarContrasena> createState() => _RecuperarContrasenaState();
+}
+
+class _RecuperarContrasenaState extends State<_RecuperarContrasena> {
+  final _form = GlobalKey<FormState>();
+  late final _correo = TextEditingController(text: widget.correoInicial);
+  bool _enviando = false;
+  bool _enviado = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _correo.dispose();
+    super.dispose();
+  }
+
+  Future<void> _enviar() async {
+    if (_enviando || !_form.currentState!.validate()) return;
     setState(() {
-      _ocupado = true;
+      _enviando = true;
       _error = null;
-      _notice = null;
     });
     try {
-      await Supabase.instance.client.auth.signUp(
-        email: email,
-        password: _password.text,
+      await Supabase.instance.client.auth.resetPasswordForEmail(
+        _correo.text.trim(),
       );
-      if (mounted) {
-        setState(
-          () => _notice =
-              'Revisa tu correo Tec y confirma la cuenta antes de participar. '
-              'La encuesta se habilitará cuando el instrumento esté aprobado.',
-        );
-      }
-      _password.clear();
+      if (mounted) setState(() => _enviado = true);
     } on AuthException catch (error) {
       if (mounted) setState(() => _error = mensajeAuth(error));
     } catch (_) {
-      if (mounted) {
+      if (mounted) setState(() => _error = _mensajeConexion);
+    } finally {
+      if (mounted) setState(() => _enviando = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_enviado) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const AvisoEnLinea(
+            tipo: TipoAviso.exito,
+            titulo: 'Revisa tu correo',
+            mensaje:
+                'Si hay una cuenta con ese correo, te enviamos un enlace para '
+                'crear una contraseña nueva. Revisa también el correo no deseado.',
+          ),
+          const SizedBox(height: Espacio.xl),
+          FilledButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Volver a iniciar sesión'),
+          ),
+        ],
+      );
+    }
+    return Form(
+      key: _form,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Escribe el correo de tu cuenta y te enviaremos un enlace para crear una contraseña nueva.',
+            style: estilo(15, color: Marca.secundario),
+          ),
+          const SizedBox(height: Espacio.l),
+          const EtiquetaCampo('Correo electrónico'),
+          TextFormField(
+            controller: _correo,
+            enabled: !_enviando,
+            keyboardType: TextInputType.emailAddress,
+            autocorrect: false,
+            style: estilo(16),
+            decoration: const InputDecoration(hintText: 'nombre@correo.com'),
+            validator: (value) {
+              final correo = value?.trim() ?? '';
+              if (correo.isEmpty) return 'Escribe tu correo.';
+              if (!_correoValido(correo)) {
+                return 'Revisa tu correo. Debe tener el formato nombre@correo.com.';
+              }
+              return null;
+            },
+            onFieldSubmitted: (_) => _enviar(),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: Espacio.l),
+            AvisoEnLinea(titulo: _error!),
+          ],
+          const SizedBox(height: Espacio.xl),
+          FilledButton(
+            onPressed: _enviando ? null : _enviar,
+            child: Text(_enviando ? 'Enviando…' : 'Enviar enlace'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SolicitarAcceso extends StatefulWidget {
+  const _SolicitarAcceso();
+
+  @override
+  State<_SolicitarAcceso> createState() => _SolicitarAccesoState();
+}
+
+class _SolicitarAccesoState extends State<_SolicitarAcceso> {
+  bool _registroTec = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSize(
+      duration: Movimiento.medio,
+      curve: Movimiento.entrada,
+      alignment: Alignment.topCenter,
+      child: _registroTec
+          ? const _RegistroTec()
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'El acceso a los resultados es para personas autorizadas por '
+                  'Jalisco Cómo Vamos. Pídeselo al equipo de Jalisco Cómo Vamos '
+                  'que te invitó a usar la app.',
+                  style: estilo(15, color: Marca.secundario),
+                ),
+                const SizedBox(height: Espacio.xl),
+                Text(
+                  '¿Eres del Tec y quieres participar en la encuesta?',
+                  style: estilo(15, peso: FontWeight.w700),
+                ),
+                const SizedBox(height: Espacio.s),
+                OutlinedButton(
+                  onPressed: () => setState(() => _registroTec = true),
+                  child: const Text('Crear cuenta con mi correo Tec'),
+                ),
+              ],
+            ),
+    );
+  }
+}
+
+class _RegistroTec extends StatefulWidget {
+  const _RegistroTec();
+
+  @override
+  State<_RegistroTec> createState() => _RegistroTecState();
+}
+
+class _RegistroTecState extends State<_RegistroTec> {
+  final _form = GlobalKey<FormState>();
+  final _correo = TextEditingController();
+  final _password = TextEditingController();
+  bool _ocupado = false;
+  bool _creada = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _correo.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _crear() async {
+    if (_ocupado || !_form.currentState!.validate()) return;
+    setState(() {
+      _ocupado = true;
+      _error = null;
+    });
+    try {
+      await Supabase.instance.client.auth.signUp(
+        email: _correo.text.trim().toLowerCase(),
+        password: _password.text,
+      );
+      _password.clear();
+      if (mounted) setState(() => _creada = true);
+    } on AuthException catch (error) {
+      if (mounted) setState(() => _error = mensajeAuth(error));
+    } catch (_) {
+      if (mounted)
         setState(() => _error = 'No se pudo registrar. Revisa tu conexión.');
-      }
     } finally {
       if (mounted) setState(() => _ocupado = false);
     }
@@ -107,147 +483,79 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
-    final error = _error ?? widget.aviso;
-    return Scaffold(
-      backgroundColor: const Color(0xFFF4F6F9),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Container(
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(24),
-                ),
-                child: Form(
-                  key: _form,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Image.asset(
-                        'assets/images/logo_jaliscocomovamos.png',
-                        height: 78,
-                        fit: BoxFit.contain,
-                        semanticLabel: 'Jalisco Cómo Vamos',
-                      ),
-                      const SizedBox(height: 28),
-                      const Text(
-                        'Bienvenido',
-                        style: TextStyle(
-                          fontSize: 26,
-                          fontWeight: FontWeight.w700,
-                          color: _azul,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Inicia sesión para explorar resultados o participar en la encuesta Tec.',
-                      ),
-                      const SizedBox(height: 24),
-                      TextFormField(
-                        controller: _correo,
-                        enabled: !_ocupado,
-                        keyboardType: TextInputType.emailAddress,
-                        textInputAction: TextInputAction.next,
-                        autocorrect: false,
-                        autofillHints: const [AutofillHints.username],
-                        decoration: const InputDecoration(
-                          labelText: 'Correo electrónico',
-                          prefixIcon: Icon(Icons.mail_outline),
-                          border: OutlineInputBorder(),
-                        ),
-                        validator: (value) {
-                          final correo = value?.trim() ?? '';
-                          if (correo.isEmpty) return 'Escribe tu correo.';
-                          if (!correo.contains('@')) {
-                            return 'Revisa el correo electrónico.';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 16),
-                      TextFormField(
-                        controller: _password,
-                        enabled: !_ocupado,
-                        obscureText: _ocultarPassword,
-                        autocorrect: false,
-                        enableSuggestions: false,
-                        textInputAction: TextInputAction.done,
-                        autofillHints: const [AutofillHints.password],
-                        onFieldSubmitted: (_) => _entrar(),
-                        decoration: InputDecoration(
-                          labelText: 'Contraseña',
-                          prefixIcon: const Icon(Icons.lock_outline),
-                          border: const OutlineInputBorder(),
-                          suffixIcon: IconButton(
-                            tooltip: _ocultarPassword
-                                ? 'Mostrar contraseña'
-                                : 'Ocultar contraseña',
-                            onPressed: _ocupado
-                                ? null
-                                : () {
-                                    setState(
-                                      () =>
-                                          _ocultarPassword = !_ocultarPassword,
-                                    );
-                                  },
-                            icon: Icon(
-                              _ocultarPassword
-                                  ? Icons.visibility_outlined
-                                  : Icons.visibility_off_outlined,
-                            ),
-                          ),
-                        ),
-                        validator: (value) => value == null || value.isEmpty
-                            ? 'Escribe tu contraseña.'
-                            : null,
-                      ),
-                      if (error != null) ...[
-                        const SizedBox(height: 16),
-                        Text(
-                          error,
-                          style: const TextStyle(color: Color(0xFFC60C46)),
-                        ),
-                      ],
-                      if (_notice != null) ...[
-                        const SizedBox(height: 16),
-                        Text(_notice!, style: const TextStyle(color: _azul)),
-                      ],
-                      const SizedBox(height: 24),
-                      FilledButton(
-                        onPressed: _ocupado ? null : _entrar,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: _azul,
-                          foregroundColor: Colors.white,
-                          minimumSize: const Size.fromHeight(52),
-                        ),
-                        child: _ocupado
-                            ? const SizedBox(
-                                width: 22,
-                                height: 22,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Text('Entrar'),
-                      ),
-                      const SizedBox(height: 12),
-                      OutlinedButton(
-                        onPressed: _ocupado ? null : _registrarTec,
-                        child: const Text('Crear cuenta Tec para participar'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+    if (_creada) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const AvisoEnLinea(
+            tipo: TipoAviso.exito,
+            titulo: 'Revisa tu correo Tec',
+            mensaje:
+                'Confirma la cuenta antes de participar. La encuesta se '
+                'habilitará cuando el instrumento esté aprobado.',
           ),
-        ),
+          const SizedBox(height: Espacio.xl),
+          FilledButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Entendido'),
+          ),
+        ],
+      );
+    }
+    return Form(
+      key: _form,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Esta cuenta sirve para participar en la encuesta Tec. No da acceso a los resultados.',
+            style: estilo(15, color: Marca.secundario),
+          ),
+          const SizedBox(height: Espacio.l),
+          const EtiquetaCampo('Correo Tec'),
+          TextFormField(
+            controller: _correo,
+            enabled: !_ocupado,
+            keyboardType: TextInputType.emailAddress,
+            autocorrect: false,
+            style: estilo(16),
+            decoration: const InputDecoration(hintText: 'a01234567@tec.mx'),
+            validator: (value) {
+              final correo = value?.trim().toLowerCase() ?? '';
+              if (!_correoValido(correo)) {
+                return 'Revisa tu correo. Debe tener el formato nombre@tec.mx.';
+              }
+              final dominio = correo.split('@').last;
+              if (dominio != 'tec.mx' && !dominio.endsWith('.tec.mx')) {
+                return 'Usa tu correo institucional Tec.';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: Espacio.l),
+          const EtiquetaCampo('Contraseña nueva'),
+          TextFormField(
+            controller: _password,
+            enabled: !_ocupado,
+            obscureText: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            style: estilo(16),
+            decoration: const InputDecoration(hintText: 'Mínimo 12 caracteres'),
+            validator: (value) => (value ?? '').length < 12
+                ? 'Crea una contraseña de al menos 12 caracteres.'
+                : null,
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: Espacio.l),
+            AvisoEnLinea(titulo: _error!),
+          ],
+          const SizedBox(height: Espacio.xl),
+          FilledButton(
+            onPressed: _ocupado ? null : _crear,
+            child: Text(_ocupado ? 'Creando…' : 'Crear cuenta Tec'),
+          ),
+        ],
       ),
     );
   }
