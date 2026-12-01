@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jalisco_como_vamos/screens/account_page.dart';
 
-// Abre el diálogo real y guarda lo que devuelve al cerrarse.
+// Abre el panel real y guarda lo que devuelve al cerrarse.
 Future<List<bool?>> abrirDialogo(WidgetTester tester) async {
   final resultados = <bool?>[];
   await tester.pumpWidget(
@@ -10,8 +10,9 @@ Future<List<bool?>> abrirDialogo(WidgetTester tester) async {
       home: Builder(
         builder: (context) => TextButton(
           onPressed: () async => resultados.add(
-            await showDialog<bool>(
+            await showModalBottomSheet<bool>(
               context: context,
+              isScrollControlled: true,
               builder: (_) => const DeleteAccountDialog(),
             ),
           ),
@@ -25,9 +26,8 @@ Future<List<bool?>> abrirDialogo(WidgetTester tester) async {
   return resultados;
 }
 
-TextButton botonEliminar(WidgetTester tester) => tester.widget<TextButton>(
-  find.widgetWithText(TextButton, 'Eliminar'),
-);
+FilledButton botonEliminar(WidgetTester tester) =>
+    tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Eliminar'));
 
 void main() {
   testWidgets('Eliminar queda deshabilitado hasta escribir ELIMINAR exacto', (

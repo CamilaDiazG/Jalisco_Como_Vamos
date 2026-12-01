@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../auth/aviso_privacidad.dart';
 import '../auth/mensajes_auth.dart';
+import '../ui/componentes.dart';
+import '../ui/tema.dart';
 import 'preguntas_page.dart';
 
 class AccountPage extends StatefulWidget {
@@ -13,7 +16,6 @@ class AccountPage extends StatefulWidget {
 }
 
 class _AccountPageState extends State<AccountPage> {
-  static const _blue = Color(0xFF003E79);
   final _email = TextEditingController();
   final _currentPassword = TextEditingController();
   final _newPassword = TextEditingController();
@@ -47,7 +49,9 @@ class _AccountPageState extends State<AccountPage> {
       if (mounted) setState(() => _error = mensajeAuth(error));
     } catch (_) {
       if (mounted) {
-        setState(() => _error = 'No se pudo completar la acción. Intenta de nuevo.');
+        setState(
+          () => _error = 'No se pudo completar la acción. Intenta de nuevo.',
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -75,7 +79,9 @@ class _AccountPageState extends State<AccountPage> {
     final current = _currentPassword.text;
     final next = _newPassword.text;
     if (current.isEmpty || next.length < 12 || next != _confirmPassword.text) {
-      setState(() => _error = 'Escribe tu contraseña actual y una nueva de al menos 12 caracteres; confirma que coincidan.');
+      setState(
+        () => _error = 'Escribe tu contraseña actual y una nueva de al menos 12 caracteres; confirma que coincidan.',
+      );
       return;
     }
     await _perform(() async {
@@ -91,15 +97,26 @@ class _AccountPageState extends State<AccountPage> {
 
   Future<void> _signOut() async {
     if (_busy) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      useRootNavigator: false,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Cerrar sesión'),
-        content: const Text('¿Quieres salir de tu cuenta en este dispositivo?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancelar')),
-          TextButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Salir')),
+    final confirmed = await mostrarPanel<bool>(
+      context,
+      titulo: 'Cerrar sesión',
+      contenido: (panelContext) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            '¿Quieres salir de tu cuenta en este dispositivo?',
+            style: estilo(15, color: Marca.secundario),
+          ),
+          const SizedBox(height: Espacio.xl),
+          FilledButton(
+            onPressed: () => Navigator.pop(panelContext, true),
+            child: const Text('Salir'),
+          ),
+          const SizedBox(height: Espacio.s),
+          TextButton(
+            onPressed: () => Navigator.pop(panelContext, false),
+            child: const Text('Cancelar'),
+          ),
         ],
       ),
     );
@@ -113,17 +130,19 @@ class _AccountPageState extends State<AccountPage> {
   Future<void> _withdrawMicrophone() async {
     reiniciarAvisoVoz();
     await _perform(
-      () => const MethodChannel('jcv/settings').invokeMethod<void>('openAppSettings'),
+      () =>
+          const MethodChannel('jcv/settings')
+              .invokeMethod<void>('openAppSettings'),
       'En Permisos, desactiva el micrófono. La app volverá a mostrar el aviso antes de usarlo.',
     );
   }
 
   Future<void> _deleteAccount() async {
     if (_busy) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      useRootNavigator: false,
-      builder: (_) => const DeleteAccountDialog(),
+    final confirmed = await mostrarPanel<bool>(
+      context,
+      titulo: 'Eliminar mi cuenta',
+      contenido: (_) => const DeleteAccountDialog(),
     );
     if (!mounted || confirmed != true) return;
     await _perform(() async {
@@ -132,82 +151,210 @@ class _AccountPageState extends State<AccountPage> {
     }, 'Cuenta eliminada.');
   }
 
+  Widget _seccion(String titulo) => Padding(
+    padding: const EdgeInsets.only(top: Espacio.xxl, bottom: Espacio.s),
+    child: Text(
+      titulo.toUpperCase(),
+      style: estilo(
+        12,
+        peso: FontWeight.w700,
+        color: Marca.secundario,
+      ).copyWith(letterSpacing: 1),
+    ),
+  );
+
+  Widget _campo(
+    TextEditingController controller,
+    String etiqueta, {
+    bool oculto = false,
+    TextInputType? teclado,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: Espacio.m),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        EtiquetaCampo(etiqueta),
+        TextField(
+          controller: controller,
+          enabled: !_busy,
+          obscureText: oculto,
+          enableSuggestions: !oculto,
+          autocorrect: false,
+          keyboardType: teclado,
+          style: estilo(16),
+        ),
+      ],
+    ),
+  );
+
+  Widget _desplegable({
+    required IconData icono,
+    required String titulo,
+    required List<Widget> contenido,
+  }) => Theme(
+    data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+    child: ExpansionTile(
+      tilePadding: EdgeInsets.zero,
+      leading: Icon(icono, color: Marca.azul),
+      title: Text(titulo, style: estilo(16, peso: FontWeight.w600)),
+      iconColor: Marca.azul,
+      collapsedIconColor: Marca.secundario,
+      childrenPadding: const EdgeInsets.only(bottom: Espacio.l),
+      expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+      children: contenido,
+    ),
+  );
+
+  Widget _fila({
+    required IconData icono,
+    required String titulo,
+    String? detalle,
+    Color color = Marca.tinta,
+    required VoidCallback? alPulsar,
+  }) => ListTile(
+    contentPadding: EdgeInsets.zero,
+    minTileHeight: 56,
+    leading: Icon(icono, color: color == Marca.tinta ? Marca.azul : color),
+    title: Text(
+      titulo,
+      style: estilo(16, peso: FontWeight.w600, color: color),
+    ),
+    subtitle: detalle == null
+        ? null
+        : Text(detalle, style: estilo(13, color: Marca.secundario)),
+    trailing: const Icon(Icons.chevron_right, color: Marca.secundario),
+    onTap: alPulsar,
+  );
+
   @override
   Widget build(BuildContext context) {
     final user = _client.auth.currentUser;
+    final correo = user?.email ?? 'Sin correo disponible';
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6F9),
-      appBar: AppBar(title: const Text('Tu cuenta'), foregroundColor: _blue, backgroundColor: Colors.white),
+      appBar: AppBar(title: const Text('Tu cuenta')),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
+          constraints: const BoxConstraints(maxWidth: 520),
           child: ListView(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.fromLTRB(
+              Espacio.xl,
+              Espacio.s,
+              Espacio.xl,
+              Espacio.xxl,
+            ),
             children: [
-              const Text('CUENTA · JALISCO CÓMO VAMOS', style: TextStyle(color: _blue, fontSize: 12)),
-              const SizedBox(height: 12),
-              _card([
-                const Icon(Icons.account_circle_outlined, color: _blue, size: 36),
-                const SizedBox(height: 8),
-                const Text('Correo de tu cuenta', style: TextStyle(fontWeight: FontWeight.bold)),
-                SelectableText(user?.email ?? 'Sin correo disponible'),
-              ]),
-              const SizedBox(height: 12),
-              _card([
-                const Text('Cambiar correo', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _blue)),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _email,
-                  enabled: !_busy,
-                  keyboardType: TextInputType.emailAddress,
-                  autofillHints: const [AutofillHints.email],
-                  decoration: const InputDecoration(labelText: 'Correo nuevo', border: OutlineInputBorder()),
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton(onPressed: _busy ? null : _changeEmail, child: const Text('Enviar confirmación')),
-              ]),
-              const SizedBox(height: 12),
-              _card([
-                const Text('Cambiar contraseña', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _blue)),
-                const SizedBox(height: 12),
-                TextField(controller: _currentPassword, enabled: !_busy, obscureText: true, enableSuggestions: false, autocorrect: false, decoration: const InputDecoration(labelText: 'Contraseña actual', border: OutlineInputBorder())),
-                const SizedBox(height: 10),
-                TextField(controller: _newPassword, enabled: !_busy, obscureText: true, enableSuggestions: false, autocorrect: false, decoration: const InputDecoration(labelText: 'Contraseña nueva (mínimo 12 caracteres)', border: OutlineInputBorder())),
-                const SizedBox(height: 10),
-                TextField(controller: _confirmPassword, enabled: !_busy, obscureText: true, enableSuggestions: false, autocorrect: false, decoration: const InputDecoration(labelText: 'Repite la contraseña nueva', border: OutlineInputBorder())),
-                const SizedBox(height: 12),
-                OutlinedButton(onPressed: _busy ? null : _changePassword, child: const Text('Actualizar contraseña')),
-              ]),
-              const SizedBox(height: 12),
-              _card([
-                const Text('Tus datos y permisos', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _blue)),
-                const SizedBox(height: 12),
-                OutlinedButton(onPressed: _busy ? null : _withdrawMicrophone, child: const Text('Retirar permiso del micrófono')),
-                const SizedBox(height: 10),
-                OutlinedButton(
-                  onPressed: _busy ? null : _deleteAccount,
-                  style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFB00020)),
-                  child: const Text('Eliminar mi cuenta'),
-                ),
-              ]),
-              if (_error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_error!, style: const TextStyle(color: Color(0xFFB00020)))),
-              if (_message != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_message!, style: const TextStyle(color: _blue))),
-              if (_busy) const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
-              const SizedBox(height: 20),
-              OutlinedButton.icon(onPressed: _busy ? null : _signOut, icon: const Icon(Icons.logout), label: const Text('Cerrar sesión')),
+              Row(
+                children: [
+                  CircleAvatar(
+                    radius: 28,
+                    backgroundColor: Marca.azulClaro,
+                    child: Text(
+                      correo.isEmpty ? '?' : correo[0].toUpperCase(),
+                      style: estilo(
+                        22,
+                        peso: FontWeight.w800,
+                        color: Marca.azul,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: Espacio.l),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Correo de tu cuenta',
+                          style: estilo(13, color: Marca.secundario),
+                        ),
+                        SelectableText(
+                          correo,
+                          style: estilo(16, peso: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: Espacio.l),
+                AvisoEnLinea(titulo: _error!, icono: Icons.error_outline),
+              ],
+              if (_message != null) ...[
+                const SizedBox(height: Espacio.l),
+                AvisoEnLinea(tipo: TipoAviso.exito, titulo: _message!),
+              ],
+              if (_busy) ...[
+                const SizedBox(height: Espacio.l),
+                const LinearProgressIndicator(minHeight: 2),
+              ],
+              _seccion('Acceso'),
+              _desplegable(
+                icono: Icons.alternate_email,
+                titulo: 'Cambiar correo',
+                contenido: [
+                  _campo(
+                    _email,
+                    'Correo nuevo',
+                    teclado: TextInputType.emailAddress,
+                  ),
+                  FilledButton(
+                    onPressed: _busy ? null : _changeEmail,
+                    child: const Text('Enviar confirmación'),
+                  ),
+                ],
+              ),
+              _desplegable(
+                icono: Icons.lock_outline,
+                titulo: 'Cambiar contraseña',
+                contenido: [
+                  _campo(_currentPassword, 'Contraseña actual', oculto: true),
+                  _campo(
+                    _newPassword,
+                    'Contraseña nueva (mínimo 12 caracteres)',
+                    oculto: true,
+                  ),
+                  _campo(
+                    _confirmPassword,
+                    'Repite la contraseña nueva',
+                    oculto: true,
+                  ),
+                  FilledButton(
+                    onPressed: _busy ? null : _changePassword,
+                    child: const Text('Actualizar contraseña'),
+                  ),
+                ],
+              ),
+              _seccion('Tus datos y permisos'),
+              _fila(
+                icono: Icons.mic_off_outlined,
+                titulo: 'Retirar permiso del micrófono',
+                detalle: 'Abre los ajustes de Android',
+                alPulsar: _busy ? null : _withdrawMicrophone,
+              ),
+              _fila(
+                icono: Icons.privacy_tip_outlined,
+                titulo: 'Aviso de privacidad',
+                alPulsar: () => mostrarAvisoPrivacidad(context),
+              ),
+              _fila(
+                icono: Icons.logout,
+                titulo: 'Cerrar sesión',
+                alPulsar: _busy ? null : _signOut,
+              ),
+              _seccion('Zona de peligro'),
+              _fila(
+                icono: Icons.delete_outline,
+                titulo: 'Eliminar mi cuenta',
+                detalle: 'Se borra para siempre',
+                color: Marca.error,
+                alPulsar: _busy ? null : _deleteAccount,
+              ),
             ],
           ),
         ),
       ),
     );
   }
-
-  Widget _card(List<Widget> children) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.all(18),
-    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
-  );
 }
 
 /// Confirmación de borrado: devuelve true solo si la persona escribe ELIMINAR.
@@ -229,31 +376,37 @@ class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Eliminar mi cuenta'),
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          'Se borran tu cuenta, tus accesos y tus respuestas. No se puede deshacer. '
-          'Tus donativos quedan registrados sin tu cuenta. Stripe, que procesa los '
-          'pagos, conserva sus propios registros del pago y, si pediste recibo, tu correo.',
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _confirmation,
-          autocorrect: false,
-          onChanged: (_) => setState(() {}),
-          decoration: const InputDecoration(labelText: 'Escribe ELIMINAR', border: OutlineInputBorder()),
-        ),
-      ],
-    ),
-    actions: [
-      TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
-      TextButton(
-        onPressed: _confirmation.text == 'ELIMINAR' ? () => Navigator.pop(context, true) : null,
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(
+        'Se borran tu cuenta, tus accesos y tus respuestas. No se puede deshacer. '
+        'Tus donativos quedan registrados sin tu cuenta. Stripe, que procesa los '
+        'pagos, conserva sus propios registros del pago y, si pediste recibo, tu correo.',
+        style: estilo(15, color: Marca.secundario),
+      ),
+      const SizedBox(height: Espacio.l),
+      const EtiquetaCampo('Escribe ELIMINAR para confirmar'),
+      TextField(
+        controller: _confirmation,
+        autocorrect: false,
+        style: estilo(16),
+        onChanged: (_) => setState(() {}),
+        decoration: const InputDecoration(hintText: 'ELIMINAR'),
+      ),
+      const SizedBox(height: Espacio.xl),
+      FilledButton(
+        style: FilledButton.styleFrom(backgroundColor: Marca.error),
+        onPressed: _confirmation.text == 'ELIMINAR'
+            ? () => Navigator.pop(context, true)
+            : null,
         child: const Text('Eliminar'),
+      ),
+      const SizedBox(height: Espacio.s),
+      TextButton(
+        onPressed: () => Navigator.pop(context, false),
+        child: const Text('Cancelar'),
       ),
     ],
   );
