@@ -17,6 +17,10 @@ Future<void> main() async {
     publishableKey: 'sb_publishable_ZzijvTalC_flFivZ6s2dXg_tz5e7c3Y',
     authOptions: FlutterAuthClientOptions(
       localStorage: SecureSessionStorage(persistSessionKey: 'sb-lyzmbhfozrtfqcvmgsln-auth-token'),
+      // La app solo inicia sesión con contraseña. Si se leyeran sesiones de los
+      // enlaces que abren la app (p. ej. jcvstripe://), un enlace malicioso
+      // podría reemplazar la sesión por la de otra cuenta.
+      detectSessionInUri: false,
     ),
   );
   runApp(const MyApp());
