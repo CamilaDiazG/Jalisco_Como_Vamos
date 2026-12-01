@@ -1,21 +1,23 @@
-﻿# Jalisco Cómo Vamos · Aplicación móvil
+# Jalisco Cómo Vamos · Aplicación móvil
 
 Aplicación Android desarrollada en **Flutter y Dart** para explorar los resultados de la Encuesta de Bienestar de Jóvenes del Área Metropolitana de Guadalajara (AMG). Conserva la identidad visual de Jalisco Cómo Vamos y consulta agregados desde **Supabase**. El producto está **en desarrollo**: los resultados AMG ya se muestran, mientras la consulta por IA/voz ya está conectada en el código y requiere validación desplegada; otras integraciones siguen en desarrollo.
 
+> Guía operativa y evidencia de esta revisión: [DEMO_HOY.md](DEMO_HOY.md). Implementación no equivale a verificación de extremo a extremo. Cuenta incluye correo, contraseña, cierre de sesión y eliminación; Apoya requiere configuración de prueba. Las cifras de avance siguientes son históricas.
+
 > **Estado al 6 de noviembre de 2026:** login y dashboard funcionales; ocho dimensiones navegables con datos AMG. Hay una base implementada para **5 de las 10 fases** del plan; las fases restantes incluyen integraciones y validaciones importantes. Esto **no equivale a 50 % del esfuerzo total**.
 
-## Qué funciona hoy
+## Estado actual del código
 
 | Funcionalidad | Estado | Alcance actual |
 | --- | --- | --- |
 | Inicio y cierre de sesión | Implementado | Supabase Auth y acceso a resultados restringido a lectores autorizados. |
 | Dashboard de bienestar | Implementado | Tres indicadores reales de AMG: satisfacción con la vida, felicidad y salud mental. |
-| Filtros | Implementado | Fuente, seis municipios, tres grupos de edad y dimensión temática. |
+| Filtros | Implementado | Fuente, tres grupos de edad y dimensión temática; sin filtro por municipio. |
 | Ocho dimensiones | Implementado; revisión pendiente | Bienestar subjetivo y 53 distribuciones de respuesta repartidas entre otras siete dimensiones. |
 | Comparar AMG / Tec | Interfaz preparada | Presenta AMG; Tec indica ausencia de datos en vez de inventar porcentajes. |
 | Participa: encuesta Tec | Pendiente | La navegación muestra un aviso; no captura ni envía respuestas todavía. |
 | Pregúntale a los datos | Implementado; validación desplegada pendiente | Texto o dictado editable → `ask`; muestra respuesta y fuentes citadas del total AMG. |
-| Apoya: donativos | Pendiente | La interfaz muestra un aviso; no procesa pagos. |
+| Apoya: donativos | Implementado; validación integral pendiente | Stripe PaymentSheet solo en modo de prueba, historial y confirmación por webhook. |
 
 Las dimensiones disponibles en la interfaz son **Bienestar subjetivo, Educación y trabajo, Salud, Seguridad, Tiempo libre, Hogar y familia, Comunidad y Transporte**. La captura de Tiempo libre en el emulador confirma la integración de esa pantalla; el recorrido completo por las ocho, sus filtros y estados de error está pendiente de una prueba integral del equipo.
 
@@ -59,12 +61,12 @@ Los scripts SQL de las entregas pueden conservarse en una carpeta **`backend/` p
    flutter doctor
    flutter pub get
    flutter analyze
-   flutter run
+   flutter run --dart-define=STRIPE_PUBLISHABLE_KEY=pk_test_REEMPLAZAR
    ```
 
-5. Inicia sesión con una cuenta autorizada en la tabla de lectores de Supabase. En filtros, elige una dimensión, municipio y edad; pulsa **Aplicar filtros**. Desliza hacia arriba sobre las tarjetas para leer las preguntas siguientes.
+5. Inicia sesión con una cuenta autorizada en la tabla de lectores de Supabase. En filtros, elige una dimensión y edad; pulsa **Aplicar filtros**. Desliza hacia arriba sobre las tarjetas para leer las preguntas siguientes.
 
-La versión actual inicializa Supabase en `main.dart`. **La migración de la URL y la clave publicable a configuración por ambiente está pendiente**; no des por hecho que `--dart-define` ya esté implementado. Después de modificar assets, dependencias o archivos Dart que reemplazan pantallas, detén la app y ejecútala otra vez.
+La versión actual inicializa Supabase en `main.dart`. **La migración de la URL y la clave publicable de Supabase a configuración por ambiente está pendiente**. Stripe sí lee `STRIPE_PUBLISHABLE_KEY` mediante `--dart-define`; reemplaza el marcador por tu clave publicable de prueba. Después de modificar assets, dependencias, dart-defines o archivos Dart que reemplazan pantallas, detén la app y ejecútala otra vez.
 
 ## Preparar el backend desde cero
 
@@ -89,7 +91,7 @@ El cliente consulta `jcv_catalogos`, `jcv_resumen_bienestar` y `jcv_dimension`. 
 ## Cómo leer los resultados
 
 - **AMG:** porcentajes ponderados con el factor `FACTOR` de la encuesta. El denominador de las distribuciones incluye las categorías de no respuesta y, cuando corresponde, “No aplica”. La suma puede variar ligeramente de 100 % por redondeo.
-- **Muestra insuficiente:** si una pregunta tiene menos de **30 respuestas válidas** en la selección, sus porcentajes no se publican. Este umbral es provisional; no garantiza anonimato ni precisión estadística.
+- **Muestra insuficiente:** si una pregunta tiene menos de **30 respuestas válidas** en la selección, sus porcentajes ni sus conteos n_muestra/n_validas se muestran en la interfaz. Este umbral es provisional; no garantiza anonimato ni precisión estadística.
 - **Tec:** aún no hay cuestionarios Tec cargados. Su ausencia se presenta como **sin datos**, nunca como `0 %` ni como una copia de AMG.
 - **Interpretación:** las preguntas de estudio y trabajo no son excluyentes; Seguridad muestra percepciones, no tasas de delitos; Transporte conserva “No se desplaza” como categoría. No se calcula un índice adicional a partir de estas distribuciones.
 
@@ -103,10 +105,10 @@ Estado: **hecho** = implementado en la entrega; **revisar** = existe código per
 | 2. Datos AMG y permisos | **Revisar** | Cargas y RPC de AMG implementadas; ejecutar verificaciones completas y revisar privacidad de resultados pequeños. |
 | 3. Autenticación | **Hecho** | Login, gate de sesión, lector autorizado y logout. Revisar recuperación de cuenta y reglas finales de acceso. |
 | 4. Dashboard y filtros | **Revisar** | Indicadores reales y filtros funcionan; comprobar todos los estados y la navegación en el emulador. |
-| 5. Ocho dimensiones | **Revisar** | 53 distribuciones preparadas; probar las ocho con municipio/edad, scroll, Tec vacío y errores de red. |
+| 5. Ocho dimensiones | **Revisar** | 53 distribuciones preparadas; probar las ocho con edad, scroll, Tec vacío y errores de red. |
 | 6. Participa / encuesta Tec | **Pendiente · siguiente bloque** | Instrumento aprobado y versionado, consentimiento, borrador, validación, envío seguro y confirmación. |
 | 7. Preguntas por texto y voz | **Revisar** | Pantalla conectada a `ask`, dictado editable, respuesta y citas, estados de carga y error. Falta validar el servicio desplegado y el micrófono en dispositivo. |
-| 8. Donativos | **Pendiente** | Stripe en modo de prueba, creación segura del pago, webhook, idempotencia y confirmación; habilitar producción después. |
+| 8. Donativos | **Revisar** | PaymentSheet, creación del pago de prueba, historial, webhook e idempotencia implementados; falta verificar un pago de extremo a extremo. |
 | 9. Calidad y seguridad | **Pendiente** | Pruebas automatizadas, accesibilidad, controles de privacidad, permisos, fallos de red y revisión OWASP MASVS. |
 | 10. Entrega y publicación | **Pendiente** | Ambientes, firma Android, App Bundle, documentación operativa y aprobación del socio formador. |
 
@@ -117,7 +119,7 @@ Estado: **hecho** = implementado en la entrega; **revisar** = existe código per
 1. Confirmar el desplazamiento de las tarjetas y ejecutar `flutter analyze` con la versión actual.
 2. Ejecutar `10_verificar_dimensiones_restantes.sql` y probar las ocho dimensiones con filtros representativos, Tec sin datos y comparación.
 3. Revisar con Jalisco Cómo Vamos la publicación de categorías pequeñas y el alcance del cuestionario Tec.
-4. Implementar **Participa**, empezando por el contrato de datos y la versión del cuestionario.
+4. Obtener cuestionario y consentimiento Tec aprobados antes de habilitar **Participa**. No capturar respuestas con textos provisionales.
 
 ## Decisiones pendientes del equipo y del socio formador
 

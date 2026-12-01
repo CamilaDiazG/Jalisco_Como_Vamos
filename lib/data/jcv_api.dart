@@ -28,18 +28,23 @@ class JcvApi {
     int? grupoEdad,
   }) async {
     _exigirSesion();
-    final data = await client.rpc(
-      'jcv_resumen_bienestar',
-      params: {
-        'p_fuente': fuente,
-        'p_municipio': null,
-        'p_grupo_edad': grupoEdad,
-      },
-    );
+    final data = fuente == 'TEC'
+        ? await client.rpc(
+            'jcv_tec_resumen',
+            params: {'p_grupo_edad': grupoEdad},
+          )
+        : await client.rpc(
+            'jcv_resumen_bienestar',
+            params: {
+              'p_fuente': fuente,
+              'p_municipio': null,
+              'p_grupo_edad': grupoEdad,
+            },
+          );
     return (data as List)
         .map(
           (row) => IndicadorJcv.fromJson(Map<String, dynamic>.from(row as Map)),
-    )
+        )
         .toList();
   }
 
@@ -50,15 +55,20 @@ class JcvApi {
     int? grupoEdad,
   }) async {
     _exigirSesion();
-    final data = await client.rpc(
-      'jcv_dimension',
-      params: {
-        'p_dimension': dimension,
-        'p_fuente': fuente,
-        'p_municipio': null,
-        'p_grupo_edad': grupoEdad,
-      },
-    );
+    final data = fuente == 'TEC'
+        ? await client.rpc(
+            'jcv_tec_dimension',
+            params: {'p_dimension': dimension, 'p_grupo_edad': grupoEdad},
+          )
+        : await client.rpc(
+            'jcv_dimension',
+            params: {
+              'p_dimension': dimension,
+              'p_fuente': fuente,
+              'p_municipio': null,
+              'p_grupo_edad': grupoEdad,
+            },
+          );
     final detalle = DimensionDetalle.fromJson(
       Map<String, dynamic>.from(data as Map),
     );

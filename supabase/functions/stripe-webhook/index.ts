@@ -19,6 +19,7 @@ export default {
     } catch (_) {
       return new Response('Bad signature', { status: 400 });
     }
+    if (event.livemode) return new Response('Test events only', { status: 400 });
     const handled = [
       'payment_intent.succeeded', 'payment_intent.payment_failed',
       'payment_intent.canceled', 'payment_intent.processing', 'charge.refunded',
