@@ -213,6 +213,10 @@ class _PreguntasPageState extends State<PreguntasPage>
               ? 'Tu sesión expiró. Vuelve a iniciar sesión.'
               : e.status == 403
               ? 'Tu cuenta no tiene acceso autorizado a los agregados.'
+              : e.status == 429 &&
+                    e.details is Map &&
+                    (e.details as Map)['code'] == 'RATE_LIMITED'
+              ? 'Llegaste al límite de preguntas por ahora. Tu pregunta se conserva; intenta más tarde.'
               : e.status == 429
               ? 'La cuota de IA está agotada temporalmente. Tu pregunta se conserva; intenta más tarde.'
               : 'No se pudo consultar. Reintenta; si persiste, falta configurar el servicio.',

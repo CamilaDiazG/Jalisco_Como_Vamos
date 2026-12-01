@@ -195,3 +195,24 @@ y consultar los eventos `ask_failure` posteriores al despliegue. La CLI actual
 usa la tabla `logs` con `source = 'function_logs'` (no una tabla independiente
 llamada function_logs). Las pruebas locales verifican que los datos sensibles
 no aparezcan en el registro; no sustituyen la petición autenticada real.
+
+## Límite de uso por persona
+
+`ask` llama a `jcv_ask_consumir()` después de verificar al lector y antes de
+cargar agregados o llamar a Gemini. Una sola persona ya no puede agotar la cuota
+gratuita de Gemini para todo el equipo. Límites iniciales: 10 preguntas por
+minuto y 100 por día por usuario (constantes en la migración).
+
+- Si se supera: HTTP 429 con `code: RATE_LIMITED`. Flutter lo distingue de
+  `AI_QUOTA_EXCEEDED` y conserva la pregunta.
+- Si la función no existe o falla: HTTP 503 (falla cerrado).
+
+Orden obligatorio:
+
+1. Ejecutar completo `supabase/migrations/015_ask_rate_limit.sql` en SQL Editor.
+2. Comprobar con `supabase/test_ask_rate_limit.sql` (todo se revierte).
+3. Solo después, `npx supabase functions deploy ask --project-ref <ref>`.
+
+El baseline de `jcvevals` (279 intentos) supera el límite diario: subir
+`por_dia` temporalmente con `create or replace` o repartir la corrida en varios
+días.
