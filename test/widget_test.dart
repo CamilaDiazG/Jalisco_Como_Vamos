@@ -158,6 +158,33 @@ void main() {
     );
   });
 
+  testWidgets('el límite por persona se distingue de la cuota de Gemini', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PreguntasPage(
+          invoke: (_, _) async => throw FunctionException(
+            status: 429,
+            details: {'code': 'RATE_LIMITED', 'error': 'x'},
+          ),
+        ),
+      ),
+    );
+    await send(tester);
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Llegaste al límite de preguntas por ahora. Tu pregunta se conserva; intenta más tarde.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      contains('salud'),
+    );
+  });
+
   testWidgets('avisa que Gemini gratuito puede usar el texto enviado', (
     tester,
   ) async {
