@@ -104,8 +104,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.text(
-          status == 401 || status == 403
-              ? 'Tu sesión necesita acceso autorizado a los agregados.'
+          status == 401
+              ? 'Tu sesión expiró. Vuelve a iniciar sesión.'
+              : status == 403
+              ? 'Tu cuenta no tiene acceso autorizado a los agregados.'
               : status == 429
               ? 'La cuota de IA está agotada temporalmente. Tu pregunta se conserva; intenta más tarde.'
               : 'No se pudo consultar. Reintenta; si persiste, falta configurar el servicio.',
@@ -122,6 +124,39 @@ void main() {
       );
     });
   }
+
+  testWidgets('si ask no responde a tiempo, libera la pantalla y conserva la pregunta', (
+    tester,
+  ) async {
+    final nuncaResponde = Completer<FunctionResponse>();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PreguntasPage(
+          invoke: (_, _) => nuncaResponde.future,
+          limiteEspera: const Duration(seconds: 5),
+        ),
+      ),
+    );
+    await send(tester);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'La consulta tardó demasiado. Tu pregunta se conserva; intenta de nuevo.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNotNull,
+    );
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      contains('salud'),
+    );
+  });
 
   for (final data in [
     {'respuesta': 'contrato anterior'},
