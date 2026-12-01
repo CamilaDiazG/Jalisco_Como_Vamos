@@ -5,6 +5,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../data/donations_api.dart';
+import '../ui/componentes.dart';
+import '../ui/tema.dart';
 
 class DonationsPage extends StatefulWidget {
   const DonationsPage({super.key, this.api, this.stripeKey});
@@ -18,10 +20,9 @@ class DonationsPage extends StatefulWidget {
 }
 
 class _DonationsPageState extends State<DonationsPage> {
-  static const _blue = Color(0xFF003E79);
-  static const _yellow = Color(0xFFFFC425);
   late final String _stripeKey =
-      widget.stripeKey ?? const String.fromEnvironment('STRIPE_PUBLISHABLE_KEY');
+      widget.stripeKey ??
+      const String.fromEnvironment('STRIPE_PUBLISHABLE_KEY');
   late final DonationsApi _api =
       widget.api ?? DonationsApi(Supabase.instance.client);
   final _custom = TextEditingController();
@@ -61,7 +62,9 @@ class _DonationsPageState extends State<DonationsPage> {
       await Stripe.instance.applySettings();
       if (!mounted) return;
       final clientSecret = await _api.createIntent(
-        attemptId: attemptId, amountMxn: amount, sendReceipt: _receipt,
+        attemptId: attemptId,
+        amountMxn: amount,
+        sendReceipt: _receipt,
       );
       if (!mounted) return;
       await Stripe.instance.initPaymentSheet(
@@ -69,7 +72,10 @@ class _DonationsPageState extends State<DonationsPage> {
           merchantDisplayName: 'Jalisco Cómo Vamos',
           paymentIntentClientSecret: clientSecret,
           returnURL: 'jcvstripe://redirect',
-          googlePay: PaymentSheetGooglePay(merchantCountryCode: 'MX', testEnv: true),
+          googlePay: PaymentSheetGooglePay(
+            merchantCountryCode: 'MX',
+            testEnv: true,
+          ),
         ),
       );
       if (!mounted) return;
@@ -81,13 +87,21 @@ class _DonationsPageState extends State<DonationsPage> {
         status = await _api.status(attemptId);
       }
       if (!mounted) return;
-      setState(() => _notice = status == 'succeeded'
-          ? 'Donativo confirmado. ¡Gracias por apoyar!'
-          : 'Pago enviado. La confirmación está pendiente; consulta el estado en tu historial.');
+      setState(
+        () => _notice = status == 'succeeded'
+            ? 'Donativo confirmado. ¡Gracias por apoyar!'
+            : 'Pago enviado. La confirmación está pendiente; consulta el estado en tu historial.',
+      );
     } on StripeException {
-      if (mounted) setState(() => _notice = 'El pago se canceló o no se completó. Revisa el historial antes de volver a intentar.');
+      if (mounted)
+        setState(
+          () => _notice = 'El pago se canceló o no se completó. Revisa el historial antes de volver a intentar.',
+        );
     } catch (_) {
-      if (mounted) setState(() => _notice = 'No se pudo completar la operación. Revisa el historial antes de intentar de nuevo.');
+      if (mounted)
+        setState(
+          () => _notice = 'No se pudo completar la operación. Revisa el historial antes de intentar de nuevo.',
+        );
     } finally {
       if (mounted) {
         setState(() {
@@ -98,84 +112,244 @@ class _DonationsPageState extends State<DonationsPage> {
     }
   }
 
+  TipoAviso get _tipoAviso {
+    final aviso = _notice ?? '';
+    if (aviso.startsWith('Donativo confirmado')) return TipoAviso.exito;
+    if (aviso.startsWith('Pago enviado')) return TipoAviso.info;
+    return TipoAviso.error;
+  }
+
+  Widget _montoGrande() {
+    final monto = _selected ?? int.tryParse(_custom.text);
+    return AnimatedSwitcher(
+      duration: Movimiento.corto,
+      transitionBuilder: (hijo, animacion) => FadeTransition(
+        opacity: animacion,
+        child: SlideTransition(
+          position: Tween(
+            begin: const Offset(0, 0.15),
+            end: Offset.zero,
+          ).animate(animacion),
+          child: hijo,
+        ),
+      ),
+      child: Text(
+        monto == null ? r'$—' : '\$${_miles(monto)}',
+        key: ValueKey(monto),
+        style: estiloNumero(56, color: Marca.azul),
+      ),
+    );
+  }
+
+  static String _miles(int n) => n.toString().replaceAllMapped(
+    RegExp(r'\B(?=(\d{3})+(?!\d))'),
+    (_) => ',',
+  );
+
+  Widget _historial() => FutureBuilder<List<DonationRecord>>(
+    future: _history,
+    builder: (context, snapshot) {
+      if (!snapshot.hasData && !snapshot.hasError) {
+        return const EsqueletoLista(lineas: 2);
+      }
+      if (snapshot.hasError) {
+        return EstadoPantalla(
+          icono: Icons.cloud_off_outlined,
+          titulo: 'No se pudo cargar el historial',
+          mensaje: 'Revisa tu conexión y vuelve a intentarlo.',
+          accion: 'Reintentar',
+          alPulsar: _refresh,
+        );
+      }
+      final records = snapshot.data!;
+      if (records.isEmpty) {
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: Espacio.m),
+          child: Text(
+            'Todavía no hay donativos en esta cuenta.',
+            style: estilo(15, color: Marca.secundario),
+          ),
+        );
+      }
+      return Column(
+        children: [
+          for (final (i, record) in records.indexed)
+            Aparecer(
+              orden: i,
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(switch (record.status) {
+                  'succeeded' => Icons.check_circle_outline,
+                  'failed' => Icons.error_outline,
+                  'refunded' => Icons.undo,
+                  _ => Icons.schedule,
+                }, color: record.status == 'failed' ? Marca.error : Marca.azul),
+                title: Text(
+                  '\$${_miles(record.amountMxn)} MXN',
+                  style: estilo(16, peso: FontWeight.w700),
+                ),
+                subtitle: Text(
+                  '${_statusLabel(record.status)} · ${record.createdAt.day}/${record.createdAt.month}/${record.createdAt.year}',
+                  style: estilo(13, color: Marca.secundario),
+                ),
+              ),
+            ),
+        ],
+      );
+    },
+  );
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xFFF4F6F9),
-    appBar: AppBar(title: const Text('Apoya'), foregroundColor: _blue, backgroundColor: Colors.white),
-    body: Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 480),
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            const Text('APOYA AL OBSERVATORIO', style: TextStyle(color: _blue, fontSize: 12)),
-            const SizedBox(height: 8),
-            const Text('Ayuda a que más personas conozcan los datos de Jalisco.', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: _blue)),
-            const SizedBox(height: 16),
-            _card([
-              const Text('Donativo único · MXN · Solo modo de prueba', style: TextStyle(fontWeight: FontWeight.bold, color: _blue)),
-              const SizedBox(height: 12),
-              Wrap(spacing: 8, children: [100, 200, 500].map((value) => ChoiceChip(
-                label: Text('\$$value'),
-                selected: _selected == value,
-                onSelected: _busy ? null : (_) => setState(() { _selected = value; _custom.clear(); }),
-              )).toList()),
-              const SizedBox(height: 12),
+  Widget build(BuildContext context) {
+    final pruebaLista = _stripeKey.startsWith('pk_test_');
+    return Scaffold(
+      appBar: AppBar(title: const Text('Apoya')),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(
+              Espacio.xl,
+              Espacio.s,
+              Espacio.xl,
+              Espacio.xxl,
+            ),
+            children: [
+              Text(
+                'Ayuda a que más personas conozcan los datos de Jalisco',
+                style: estilo(26, peso: FontWeight.w800),
+              ),
+              const SizedBox(height: Espacio.s),
+              Text(
+                'Donativo único en pesos mexicanos.',
+                style: estilo(15, color: Marca.secundario),
+              ),
+              const SizedBox(height: Espacio.l),
+              AvisoEnLinea(
+                tipo: TipoAviso.info,
+                icono: Icons.science_outlined,
+                titulo: 'Modo de prueba: no se realiza ningún cobro real',
+                mensaje: pruebaLista ? null : 'Pagos en modo de prueba pendientes de configurar; no se realizará ningún cobro.',
+              ),
+              const SizedBox(height: Espacio.xl),
+              Center(child: _montoGrande()),
+              const SizedBox(height: Espacio.l),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: Espacio.s,
+                children: [
+                  for (final value in [100, 200, 500])
+                    ChoiceChip(
+                      label: Text('\$$value'),
+                      selected: _selected == value,
+                      labelStyle: estilo(
+                        15,
+                        peso: FontWeight.w700,
+                        color: _selected == value ? Colors.white : Marca.azul,
+                      ),
+                      onSelected: _busy
+                          ? null
+                          : (_) => setState(() {
+                              _selected = value;
+                              _custom.clear();
+                            }),
+                    ),
+                ],
+              ),
+              const SizedBox(height: Espacio.l),
+              const EtiquetaCampo('Otro monto (de \$20 a \$10,000 MXN)'),
               TextField(
                 controller: _custom,
                 enabled: !_busy,
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: const InputDecoration(labelText: 'Otro monto (MXN)', prefixText: '\$ ', border: OutlineInputBorder()),
+                style: estilo(16),
+                decoration: const InputDecoration(prefixText: '\$ '),
                 onChanged: (_) => setState(() => _selected = null),
               ),
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
                 value: _receipt,
-                onChanged: _busy ? null : (value) => setState(() => _receipt = value ?? false),
-                title: const Text('Enviar recibo a mi correo de la cuenta'),
-                subtitle: const Text('Usaremos el correo de tu cuenta para solicitar un recibo en Stripe solo si activas esta opción.'),
+                onChanged: _busy
+                    ? null
+                    : (value) => setState(() => _receipt = value ?? false),
+                title: Text(
+                  'Enviarme recibo',
+                  style: estilo(15, peso: FontWeight.w600),
+                ),
+                subtitle: Text(
+                  'Stripe lo enviará al correo de tu cuenta.',
+                  style: estilo(13, color: Marca.secundario),
+                ),
               ),
-              const SizedBox(height: 8),
-              FilledButton.icon(
+              if (_notice != null) ...[
+                const SizedBox(height: Espacio.s),
+                AvisoEnLinea(tipo: _tipoAviso, titulo: _notice!),
+              ],
+              const SizedBox(height: Espacio.l),
+              FilledButton(
                 onPressed: _busy ? null : _donate,
-                icon: const Icon(Icons.favorite_border),
-                label: Text(_busy ? 'Procesando…' : 'Continuar al pago'),
-                style: FilledButton.styleFrom(backgroundColor: _blue, minimumSize: const Size.fromHeight(52)),
+                child: _busy
+                    ? const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          ),
+                          SizedBox(width: Espacio.m),
+                          Text('Procesando…'),
+                        ],
+                      )
+                    : const Text('Continuar al pago'),
               ),
-              if (!_stripeKey.startsWith('pk_test_')) const Padding(
-                padding: EdgeInsets.only(top: 12),
-                child: Text('Pagos en modo de prueba pendientes de configurar; no se realizará ningún cobro.'),
+              const SizedBox(height: Espacio.m),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(
+                    Icons.lock_outline,
+                    size: 16,
+                    color: Marca.secundario,
+                  ),
+                  const SizedBox(width: Espacio.xs),
+                  Flexible(
+                    child: Text(
+                      'El pago se realiza con Stripe; la app no guarda datos de tu tarjeta.',
+                      textAlign: TextAlign.center,
+                      style: estilo(13, color: Marca.secundario),
+                    ),
+                  ),
+                ],
               ),
-            ]),
-            if (_notice != null) Padding(padding: const EdgeInsets.symmetric(vertical: 16), child: Text(_notice!, style: const TextStyle(color: _blue))),
-            const SizedBox(height: 20),
-            Row(children: [
-              const Expanded(child: Text('Mis donativos', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: _blue))),
-              IconButton(onPressed: _refresh, tooltip: 'Actualizar estado', icon: const Icon(Icons.refresh, color: _blue)),
-            ]),
-            FutureBuilder<List<DonationRecord>>(
-              future: _history,
-              builder: (context, snapshot) {
-                if (!snapshot.hasData && !snapshot.hasError) return const Center(child: CircularProgressIndicator());
-                if (snapshot.hasError) return const Text('No se pudo cargar el historial. Pulsa actualizar.');
-                final records = snapshot.data!;
-                if (records.isEmpty) return _card([const Text('Todavía no hay donativos en esta cuenta.')]);
-                return Column(children: records.map((record) => Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: _card([Text('\$${record.amountMxn} MXN · ${_statusLabel(record.status)}', style: const TextStyle(fontWeight: FontWeight.bold, color: _blue)),
-                    Text('${record.createdAt.day}/${record.createdAt.month}/${record.createdAt.year}')]),
-                )).toList());
-              },
-            ),
-            const SizedBox(height: 12),
-            const Icon(Icons.lock_outline, color: _yellow),
-            const Text('El pago se realiza con Stripe. La app no almacena datos de tu tarjeta.', textAlign: TextAlign.center),
-          ],
+              const SizedBox(height: Espacio.xxl),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Mis donativos',
+                      style: estilo(20, peso: FontWeight.w800),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: _refresh,
+                    tooltip: 'Actualizar estado',
+                    icon: const Icon(Icons.refresh, color: Marca.azul),
+                  ),
+                ],
+              ),
+              _historial(),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   String _statusLabel(String status) => switch (status) {
     'succeeded' => 'Confirmado',
@@ -183,18 +357,4 @@ class _DonationsPageState extends State<DonationsPage> {
     'refunded' => 'Reembolsado',
     _ => 'Pendiente',
   };
-
-  // Material (y no un Container decorado) para que el CheckboxListTile pinte
-  // su efecto al tocar sobre la tarjeta.
-  Widget _card(List<Widget> children) => Material(
-    color: Colors.white,
-    borderRadius: BorderRadius.circular(18),
-    child: Padding(
-      padding: const EdgeInsets.all(18),
-      child: SizedBox(
-        width: double.infinity,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
-      ),
-    ),
-  );
 }
