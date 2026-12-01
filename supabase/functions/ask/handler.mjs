@@ -29,6 +29,13 @@ export function createHandler({ createClient, env, select = selectSources, log =
       const permission = await client.rpc('jcv_ask_authorized');
       if (permission.error) return reply(503, { error: 'No se pudo verificar autorización' });
       if (permission.data !== true) return reply(403, { error: 'Lector no autorizado' });
+      // Límite por persona antes de cargar agregados o llamar a Gemini (migración 015).
+      stage = 'rate_limit';
+      const usage = await client.rpc('jcv_ask_consumir');
+      if (usage.error) return reply(503, { error: 'No se pudo verificar el límite de uso' });
+      if (usage.data !== true) {
+        return reply(429, { code: 'RATE_LIMITED', error: 'Llegaste al límite de preguntas. Intenta más tarde.' });
+      }
       // Preserve any extra restrictions imposed by the existing backend.
       stage = 'catalog';
       const catalog = await client.rpc('jcv_catalogos');
