@@ -7,33 +7,11 @@ import 'donations_page.dart';
 import 'dimension_contenido.dart';
 import 'preguntas_page.dart';
 import 'participa_page.dart';
+import '../ui/componentes.dart';
+import '../ui/tema.dart';
 
-abstract class Marca {
-  static const azul = Color(0xFF003E79);
-  static const rojo = Color(0xFFED1849);
-  static const amarillo = Color(0xFFFFC425);
-  static const lima = Color(0xFFD5E04D);
-  static const naranja = Color(0xFFF8981D);
-
-  static const fondo = Color(0xFFF4F6F9);
-  static const secundario = Color(0xFF596B80);
-  static const borde = Color(0xFFDBE3EC);
-  static const azulClaro = Color(0xFFE8EFF7);
-  static const amarilloClaro = Color(0xFFFFF5D2);
-}
-
-TextStyle estilo(
-    double size, {
-      FontWeight peso = FontWeight.w400,
-      Color color = Marca.azul,
-    }) {
-  return TextStyle(
-    fontSize: size,
-    fontWeight: peso,
-    color: color,
-    height: 1.35,
-  );
-}
+export '../ui/componentes.dart' show mostrarAviso;
+export '../ui/tema.dart' show Marca, estilo;
 
 // ------------------------------------------------------------
 // FILTROS Y RESULTADOS DE LA ENCUESTA
@@ -94,23 +72,6 @@ const temas = [
 // ------------------------------------------------------------
 // CABECERA Y COMPONENTES COMPARTIDOS
 // ------------------------------------------------------------
-
-void mostrarAviso(BuildContext context, String titulo, String mensaje) {
-  showDialog<void>(
-    context: context,
-    useRootNavigator: false,
-    builder: (dialogContext) => AlertDialog(
-      title: Text(titulo),
-      content: Text(mensaje),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dialogContext),
-          child: const Text('Entendido'),
-        ),
-      ],
-    ),
-  );
-}
 
 PreferredSizeWidget cabecera(BuildContext context, {bool volver = false}) {
   return AppBar(
