@@ -64,6 +64,17 @@ void main() {
     );
   });
 
+  test('una falla de red no parece una contraseña equivocada', () {
+    expect(
+      mensajeAuth(AuthRetryableFetchException(message: 'SocketException')),
+      contains('No se pudo conectar'),
+    );
+    expect(
+      mensajeAuth(AuthSessionMissingException()),
+      contains('sesión expiró'),
+    );
+  });
+
   test('límite de intentos y sesión expirada tienen su propio mensaje', () {
     expect(
       mensajeAuth(const AuthException('x', code: 'over_email_send_rate_limit')),

@@ -8,6 +8,14 @@ const mensajeAuthGenerico =
 /// Nunca devuelve `error.message`: el texto del servidor puede revelar si un
 /// correo ya está registrado o detalles internos del servicio.
 String mensajeAuth(AuthException error) {
+  // Estos tipos no traen código; sin esto, una falla de red parecería
+  // una contraseña equivocada.
+  if (error is AuthRetryableFetchException) {
+    return 'No se pudo conectar. Revisa tu conexión e intenta nuevamente.';
+  }
+  if (error is AuthSessionMissingException) {
+    return 'Tu sesión expiró. Vuelve a iniciar sesión.';
+  }
   switch (error.code) {
     case 'invalid_credentials':
       return 'El correo o la contraseña no coinciden.';
