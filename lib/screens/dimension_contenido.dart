@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/jcv_api.dart';
+import '../ui/componentes.dart';
+import '../ui/tema.dart';
 import 'distribucion_chart.dart';
 
-/// Se integra en el dashboard; conserva su cabecera, filtros y navegación.
+/// Preguntas de una dimensión con la distribución de sus respuestas.
 class DimensionContenido extends StatefulWidget {
   final JcvApi api;
   final String dimension;
@@ -27,7 +29,6 @@ class DimensionContenido extends StatefulWidget {
 
 class _DimensionContenidoState extends State<DimensionContenido> {
   late Future<List<DimensionDetalle>> _consulta;
-  VistaDistribucion _vista = VistaDistribucion.barras;
 
   @override
   void initState() {
@@ -37,7 +38,7 @@ class _DimensionContenidoState extends State<DimensionContenido> {
 
   Future<List<DimensionDetalle>> _cargar() => Future.wait(
     (widget.fuente == 'COMPARAR' ? ['AMG', 'TEC'] : [widget.fuente]).map(
-          (fuente) => widget.api.dimension(
+      (fuente) => widget.api.dimension(
         dimension: widget.dimension,
         fuente: fuente,
         municipio: widget.municipio,
@@ -60,6 +61,15 @@ class _DimensionContenidoState extends State<DimensionContenido> {
 
   void _reintentar() => setState(() => _consulta = _cargar());
 
+  String get _notaLectura =>
+      'Cada barra es la parte del total seleccionado que eligió esa respuesta. '
+      'El total incluye No sabe/No contestó. AMG utiliza el factor de expansión '
+      'de la encuesta; Tec cuenta a cada participante igual. '
+      '${widget.dimension == 'educacion_trabajo' ? 'Las actividades de estudio y trabajo pueden coincidir en una persona. No aplica también permanece en el denominador. ' : ''}'
+      '${widget.dimension == 'seguridad' ? 'Estos resultados describen percepciones, no tasas reales de delitos. ' : ''}'
+      '${widget.dimension == 'transporte' ? 'No se desplaza se conserva como una categoría visible del tiempo de traslado. ' : ''}'
+      'No se calcula un índice ni se muestran respuestas individuales.';
+
   @override
   Widget build(BuildContext context) => FutureBuilder<List<DimensionDetalle>>(
     key: ObjectKey(_consulta),
@@ -67,8 +77,8 @@ class _DimensionContenidoState extends State<DimensionContenido> {
     builder: (context, snapshot) {
       if (snapshot.connectionState != ConnectionState.done) {
         return const Padding(
-          padding: EdgeInsets.all(32),
-          child: Center(child: CircularProgressIndicator()),
+          padding: EdgeInsets.symmetric(vertical: Espacio.l),
+          child: EsqueletoLista(),
         );
       }
       if (snapshot.hasError) {
@@ -76,74 +86,86 @@ class _DimensionContenidoState extends State<DimensionContenido> {
         final sinPermiso = error is PostgrestException && error.code == '42501';
         final sinInstalar =
             error is PostgrestException && error.code == 'PGRST202';
-        return _Mensaje(
+        return EstadoPantalla(
+          icono: sinPermiso ? Icons.lock_outline : Icons.cloud_off_outlined,
           titulo: sinPermiso
               ? 'Tu cuenta aún no tiene acceso'
               : sinInstalar
               ? 'Esta dimensión aún no está conectada'
               : 'No se pudieron cargar los resultados',
-          texto: sinPermiso
+          mensaje: sinPermiso
               ? 'La cuenta necesita autorización para consultar la encuesta.'
               : sinInstalar
               ? 'Esta dimensión estará disponible cuando se complete su configuración.'
               : 'Revisa tu conexión y vuelve a intentarlo.',
-          reintentar: _reintentar,
+          accion: 'Reintentar',
+          alPulsar: _reintentar,
         );
       }
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(spacing: 8, children: VistaDistribucion.values.map((vista) => ChoiceChip(
-            label: Text(vista.name), selected: _vista == vista,
-            onSelected: (_) => setState(() => _vista = vista),
-          )).toList()),
-          const SizedBox(height: 12),
           for (final detalle in snapshot.data!) ...[
             Padding(
-              padding: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.only(bottom: Espacio.m),
               child: Text(
                 '${detalle.nombre} · ${detalle.fuente == 'TEC' ? 'Tec' : 'AMG'}',
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  color: Theme.of(context).colorScheme.primary,
-                  fontWeight: FontWeight.w600,
+                style: estilo(
+                  14,
+                  peso: FontWeight.w700,
+                  color: detalle.fuente == 'TEC'
+                      ? Marca.serieTec
+                      : Marca.serieAmg,
                 ),
               ),
             ),
             if (detalle.preguntas.isEmpty ||
                 detalle.preguntas.every((p) => p.estado == 'sin_datos'))
-              _Mensaje(
-                titulo: detalle.fuente == 'TEC'
-                    ? 'Todavía no hay datos Tec de ${detalle.nombre}'
-                    : 'Sin respuestas para esta selección',
-                texto: 'Prueba con otros filtros o consulta los resultados del AMG.',
+              Padding(
+                padding: const EdgeInsets.only(bottom: Espacio.xl),
+                child: AvisoEnLinea(
+                  tipo: TipoAviso.info,
+                  icono: Icons.hourglass_empty,
+                  titulo: detalle.fuente == 'TEC'
+                      ? 'Todavía no hay datos Tec de ${detalle.nombre}'
+                      : 'Sin respuestas para esta selección',
+                  mensaje: detalle.fuente == 'TEC'
+                      ? 'Aparecerán cuando existan respuestas de la encuesta Tec.'
+                      : 'Prueba con otros filtros.',
+                ),
               )
             else
-              for (final pregunta in detalle.preguntas)
-                _TarjetaPregunta(pregunta: pregunta, vista: _vista),
-            const SizedBox(height: 12),
+              for (final (i, pregunta) in detalle.preguntas.indexed)
+                Aparecer(
+                  orden: i,
+                  child: _TarjetaPregunta(pregunta: pregunta),
+                ),
           ],
-          Text(
-            'Los porcentajes incluyen No sabe/No contestó. '
-                'AMG utiliza el factor de expansión de la encuesta. '
-                '${widget.dimension == 'educacion_trabajo'
-                ? 'Las actividades de estudio y trabajo pueden coincidir en una persona. No aplica también permanece en el denominador. '
-                : ''}'
-                '${widget.dimension == 'seguridad'
-                ? 'Estos resultados describen percepciones, no tasas reales de delitos. '
-                : ''}'
-                '${widget.dimension == 'transporte'
-                ? 'No se desplaza se conserva como una categoría visible del tiempo de traslado. '
-                : ''}'
-                'No se calcula un índice ni se muestran respuestas individuales.',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
           if (widget.fuente == 'COMPARAR')
-            const Padding(
-              padding: EdgeInsets.only(top: 8),
+            Padding(
+              padding: const EdgeInsets.only(bottom: Espacio.m),
               child: Text(
                 'Tec describe a quienes participan. No equivale a una muestra representativa del AMG.',
+                style: estilo(13, color: Marca.secundario),
               ),
             ),
+          Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: const EdgeInsets.only(bottom: Espacio.l),
+              expandedAlignment: Alignment.centerLeft,
+              iconColor: Marca.azul,
+              collapsedIconColor: Marca.azul,
+              title: Text(
+                'Cómo leer estos datos',
+                style: estilo(15, peso: FontWeight.w700, color: Marca.azul),
+              ),
+              children: [
+                Text(_notaLectura, style: estilo(14, color: Marca.secundario)),
+              ],
+            ),
+          ),
         ],
       );
     },
@@ -152,107 +174,72 @@ class _DimensionContenidoState extends State<DimensionContenido> {
 
 class _TarjetaPregunta extends StatelessWidget {
   final PreguntaDistribucion pregunta;
-  final VistaDistribucion vista;
-  const _TarjetaPregunta({required this.pregunta, required this.vista});
+  const _TarjetaPregunta({required this.pregunta});
+
+  void _comoSeCalcula(BuildContext context) => mostrarAviso(
+    context,
+    pregunta.titulo,
+    'Variable: ${pregunta.variable} · Fuente: ${pregunta.fuente} · '
+    'Versión: ${pregunta.versionMetodologia}\n\n'
+    '${pregunta.denominador}\n\n'
+    '${pregunta.ponderado ? 'Cada categoría suma FACTOR y divide entre el peso total seleccionado.' : 'Cada respuesta tiene peso 1.'}\n\n'
+    'Se requieren al menos ${pregunta.minimoValidas} respuestas válidas. '
+    'Este umbral inicial no garantiza anonimato ni precisión estadística.',
+  );
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(20),
+      padding: const EdgeInsets.only(bottom: Espacio.xl, top: Espacio.s),
+      margin: const EdgeInsets.only(bottom: Espacio.l),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: Marca.borde)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: Text(
-                  pregunta.titulo,
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: scheme.primary,
-                    fontWeight: FontWeight.w600,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: Espacio.m),
+                  child: Text(
+                    pregunta.titulo,
+                    style: estilo(16, peso: FontWeight.w700),
                   ),
                 ),
               ),
               IconButton(
                 tooltip: 'Cómo se calcula: ${pregunta.titulo}',
-                icon: Icon(Icons.info_outline, size: 19, color: scheme.primary),
-                onPressed: () => showDialog<void>(
-                  context: context,
-                  useRootNavigator: false,
-                  builder: (context) => AlertDialog(
-                    title: Text(pregunta.titulo),
-                    content: SingleChildScrollView(
-                      child: Text(
-                        'Variable: ${pregunta.variable}\n'
-                            'Fuente: ${pregunta.fuente}\n'
-                            'Versión: ${pregunta.versionMetodologia}\n\n'
-                            '${pregunta.denominador}\n\n'
-                            '${pregunta.ponderado ? 'Cada categoría suma FACTOR y divide entre el peso total seleccionado.' : 'Cada respuesta tiene peso 1.'}\n\n'
-                            'Se requieren al menos ${pregunta.minimoValidas} respuestas válidas. '
-                            'Este umbral inicial no garantiza anonimato ni precisión estadística.',
-                      ),
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(context),
-                        child: const Text('Cerrar'),
-                      ),
-                    ],
-                  ),
-                ),
+                icon: const Icon(Icons.info_outline, size: 20),
+                color: Marca.secundario,
+                onPressed: () => _comoSeCalcula(context),
               ),
             ],
           ),
+          const SizedBox(height: Espacio.s),
           if (!pregunta.publicable)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Text(
-                pregunta.estado == 'muestra_insuficiente'
-                    ? 'Muestra insuficiente: no se publican porcentajes con menos de ${pregunta.minimoValidas} respuestas válidas.'
-                    : 'Sin respuestas disponibles.',
-              ),
+            AvisoEnLinea(
+              tipo: TipoAviso.info,
+              icono: Icons.visibility_off_outlined,
+              titulo: pregunta.estado == 'muestra_insuficiente'
+                  ? 'Muestra insuficiente: no se publican porcentajes con menos de ${pregunta.minimoValidas} respuestas válidas.'
+                  : 'Sin respuestas disponibles.',
             )
-          else
-            DistribucionChart(categorias: pregunta.categorias, vista: vista),
-          const SizedBox(height: 14),
-          if (pregunta.publicable)
+          else ...[
+            DistribucionChart(
+              categorias: pregunta.categorias,
+              vista: VistaDistribucion.barras,
+            ),
+            const SizedBox(height: Espacio.m),
             Text(
               '${pregunta.nMuestra} cuestionarios · ${pregunta.nValidas} respuestas válidas',
-              style: Theme.of(context).textTheme.bodySmall,
+              style: estilo(13, color: Marca.secundario),
             ),
+          ],
         ],
       ),
     );
   }
-}
-
-class _Mensaje extends StatelessWidget {
-  final String titulo;
-  final String texto;
-  final VoidCallback? reintentar;
-  const _Mensaje({required this.titulo, required this.texto, this.reintentar});
-
-  @override
-  Widget build(BuildContext context) => Card(
-    elevation: 0,
-    child: Padding(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(titulo, style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
-          Text(texto),
-          if (reintentar != null)
-            TextButton(onPressed: reintentar, child: const Text('Reintentar')),
-        ],
-      ),
-    ),
-  );
 }

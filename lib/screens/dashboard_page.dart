@@ -2,13 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/jcv_api.dart';
-import 'account_page.dart';
-import 'donations_page.dart';
-import 'dimension_contenido.dart';
-import 'preguntas_page.dart';
-import 'participa_page.dart';
 import '../ui/componentes.dart';
 import '../ui/tema.dart';
+import 'account_page.dart';
+import 'dimension_page.dart';
+import 'donations_page.dart';
+import 'participa_page.dart';
+import 'preguntas_page.dart';
 
 export '../ui/componentes.dart' show mostrarAviso;
 export '../ui/tema.dart' show Marca, estilo;
@@ -35,204 +35,52 @@ extension FuenteNombre on Fuente {
 class Filtros {
   final Fuente fuente;
   final String edad;
-  final String tema;
 
-  const Filtros({
-    this.fuente = Fuente.amg,
-    this.edad = 'Todos',
-    this.tema = 'Bienestar subjetivo',
-  });
+  const Filtros({this.fuente = Fuente.amg, this.edad = 'Todos'});
 
-  Filtros copyWith({
-    Fuente? fuente,
-    String? edad,
-    String? tema,
-  }) {
-    return Filtros(
-      fuente: fuente ?? this.fuente,
-      edad: edad ?? this.edad,
-      tema: tema ?? this.tema,
-    );
-  }
+  Filtros copyWith({Fuente? fuente, String? edad}) =>
+      Filtros(fuente: fuente ?? this.fuente, edad: edad ?? this.edad);
 
   String get edadVisible => edad == 'Todos' ? '15–29 años' : '$edad años';
 }
 
-const temas = [
-  'Bienestar subjetivo',
-  'Educación y trabajo',
-  'Salud',
-  'Seguridad',
-  'Tiempo libre',
-  'Hogar y familia',
-  'Comunidad',
-  'Transporte',
+/// Dimensiones de la encuesta, con su código en la base y un ícono propio.
+const dimensiones = [
+  ('Bienestar subjetivo', null, Icons.sentiment_satisfied_alt_outlined),
+  ('Educación y trabajo', 'educacion_trabajo', Icons.school_outlined),
+  ('Salud', 'salud', Icons.favorite_outline),
+  ('Seguridad', 'seguridad', Icons.shield_outlined),
+  ('Tiempo libre', 'tiempo_libre', Icons.sports_soccer_outlined),
+  ('Hogar y familia', 'hogar_familia', Icons.home_outlined),
+  ('Comunidad', 'comunidad', Icons.groups_outlined),
+  ('Transporte', 'transporte', Icons.directions_bus_outlined),
 ];
 
-// ------------------------------------------------------------
-// CABECERA Y COMPONENTES COMPARTIDOS
-// ------------------------------------------------------------
-
+/// Encabezado con el logo y el acceso a la cuenta.
 PreferredSizeWidget cabecera(BuildContext context, {bool volver = false}) {
   return AppBar(
-    automaticallyImplyLeading: false,
-    backgroundColor: Colors.white,
-    surfaceTintColor: Colors.transparent,
-    elevation: 0,
+    automaticallyImplyLeading: volver,
     toolbarHeight: 64,
-    titleSpacing: volver ? 0 : 20,
-    leading: volver
-        ? IconButton(
-      tooltip: 'Volver',
-      icon: const Icon(Icons.arrow_back, color: Marca.azul),
-      onPressed: () => Navigator.pop(context),
-    )
-        : null,
-    title: Image.asset(
-      'assets/images/logo_jaliscocomovamos.png',
-      width: 146,
-      height: 52,
-      fit: BoxFit.contain,
-      semanticLabel: 'Jalisco Cómo Vamos, observatorio ciudadano',
-    ),
+    titleSpacing: volver ? 0 : Espacio.xl,
+    title: const LogoJcv(alto: 34),
     actions: [
       Padding(
-        padding: const EdgeInsets.only(right: 16),
+        padding: const EdgeInsets.only(right: Espacio.m),
         child: IconButton(
           tooltip: 'Perfil',
-          style: IconButton.styleFrom(backgroundColor: Marca.azulClaro),
-          icon: const Icon(Icons.person_outline, color: Marca.azul),
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const AccountPage()),
-          ),
+          icon: const Icon(Icons.account_circle_outlined, size: 28),
+          color: Marca.azul,
+          onPressed: () => Navigator.of(
+            context,
+          ).push(MaterialPageRoute<void>(builder: (_) => const AccountPage())),
         ),
       ),
     ],
-    bottom: const PreferredSize(
-      preferredSize: Size.fromHeight(4),
-      child: FranjaMarca(),
-    ),
   );
 }
 
-class FranjaMarca extends StatelessWidget {
-  const FranjaMarca({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return const SizedBox(
-      height: 4,
-      child: Row(
-        children: [
-          Expanded(flex: 9, child: ColoredBox(color: Marca.rojo)),
-          Expanded(flex: 2, child: ColoredBox(color: Marca.naranja)),
-          Expanded(flex: 11, child: ColoredBox(color: Marca.amarillo)),
-          Expanded(flex: 9, child: ColoredBox(color: Marca.lima)),
-          Expanded(flex: 2, child: ColoredBox(color: Marca.borde)),
-          Expanded(flex: 10, child: ColoredBox(color: Marca.azul)),
-        ],
-      ),
-    );
-  }
-}
-
-class Panel extends StatelessWidget {
-  final Widget child;
-  final Color color;
-  final EdgeInsetsGeometry padding;
-
-  const Panel({
-    super.key,
-    required this.child,
-    this.color = Colors.white,
-    this.padding = const EdgeInsets.all(16),
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: padding,
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: child,
-    );
-  }
-}
-
-class TituloPagina extends StatelessWidget {
-  final String etiqueta;
-  final String titulo;
-
-  const TituloPagina({super.key, required this.etiqueta, required this.titulo});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(etiqueta, style: estilo(11, color: Marca.secundario)),
-        const SizedBox(height: 6),
-        Text(titulo, style: estilo(22, peso: FontWeight.w700)),
-      ],
-    );
-  }
-}
-
-class SelectorFuente extends StatelessWidget {
-  final Fuente value;
-  final ValueChanged<Fuente> onChanged;
-
-  const SelectorFuente({
-    super.key,
-    required this.value,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: Marca.azulClaro,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: Fuente.values.map((fuente) {
-          final seleccionada = fuente == value;
-
-          return Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: Material(
-                color: seleccionada ? Marca.azul : Colors.transparent,
-                borderRadius: BorderRadius.circular(8),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(8),
-                  onTap: () => onChanged(fuente),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Text(
-                      fuente.nombre,
-                      textAlign: TextAlign.center,
-                      style: estilo(
-                        13,
-                        peso: FontWeight.w600,
-                        color: seleccionada ? Colors.white : Marca.azul,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          );
-        }).toList(),
-      ),
-    );
-  }
-}
+String _miles(int n) =>
+    n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ',');
 
 class NotaDatos extends StatelessWidget {
   final Indicadores indicadores;
@@ -242,48 +90,16 @@ class NotaDatos extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       '${indicadores.ponderado ? 'Resultados ponderados' : 'Respuestas de participantes'}'
-          '${indicadores.conteosPublicables ? ' · ${indicadores.nMuestra} cuestionarios.' : ''}\n'
-          'Porcentajes sobre el total, incluyendo NS/NC.'
-          '${indicadores.tieneMuestraInsuficiente ? '\n—: muestra insuficiente para publicar este porcentaje.' : ''}',
-      style: estilo(11, color: Marca.secundario),
+      '${indicadores.conteosPublicables ? ' · ${_miles(indicadores.nMuestra)} cuestionarios' : ''}'
+      ' · Porcentajes sobre el total, incluyendo NS/NC.'
+      '${indicadores.tieneMuestraInsuficiente ? ' —: muestra insuficiente para publicar este porcentaje.' : ''}',
+      style: estilo(13, color: Marca.secundario),
     );
   }
 }
 
-class EstadoConsulta extends StatelessWidget {
-  final String titulo;
-  final String mensaje;
-  final VoidCallback? reintentar;
-  final String etiquetaAccion;
-  const EstadoConsulta({
-    super.key,
-    required this.titulo,
-    required this.mensaje,
-    this.reintentar,
-    this.etiquetaAccion = 'Reintentar',
-  });
-
-  @override
-  Widget build(BuildContext context) => Panel(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Icon(Icons.query_stats, size: 36, color: Marca.azul),
-        const SizedBox(height: 12),
-        Text(titulo, style: estilo(17, peso: FontWeight.w700)),
-        const SizedBox(height: 8),
-        Text(mensaje, style: estilo(13, color: Marca.secundario)),
-        if (reintentar != null) ...[
-          const SizedBox(height: 12),
-          TextButton(onPressed: reintentar, child: Text(etiquetaAccion)),
-        ],
-      ],
-    ),
-  );
-}
-
 // ------------------------------------------------------------
-// DASHBOARD PRINCIPAL
+// INICIO
 // ------------------------------------------------------------
 
 class DashboardPage extends StatefulWidget {
@@ -299,6 +115,7 @@ class _DashboardPageState extends State<DashboardPage> {
   late final JcvApi _api;
   CatalogosJcv? _catalogos;
   late Future<ResumenEncuesta> _consulta;
+  final _scroll = ScrollController();
 
   @override
   void initState() {
@@ -307,8 +124,13 @@ class _DashboardPageState extends State<DashboardPage> {
     _consulta = _cargar(_filtros);
   }
 
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
   Future<ResumenEncuesta> _cargar(Filtros filtros) async {
-    if (filtros.tema != 'Bienestar subjetivo') return const ResumenEncuesta();
     final catalogos =
         _catalogos ?? CatalogosJcv.fromJson(await _api.catalogos());
     // Esta caché pertenece exclusivamente al dashboard de la sesión actual.
@@ -319,21 +141,25 @@ class _DashboardPageState extends State<DashboardPage> {
         : catalogos.codigoEdad(filtros.edad);
 
     Future<Indicadores> consultar(String fuente) async => Indicadores(
-      await _api.resumen(
-        fuente: fuente,
-        municipio: null,
-        grupoEdad: grupoEdad,
-      ),
+      await _api.resumen(fuente: fuente, municipio: null, grupoEdad: grupoEdad),
     );
+    // Si el servidor aún no publica resultados Tec, Tec se muestra "sin datos"
+    // y nunca como 0 %. Un error de permisos sí se informa.
+    Future<Indicadores?> consultarTec() async {
+      try {
+        return await consultar('TEC');
+      } on PostgrestException catch (error) {
+        if (error.code == '42501') rethrow;
+        return null;
+      }
+    }
+
     if (filtros.fuente == Fuente.comparar) {
-      final resultados = await Future.wait([
-        consultar('AMG'),
-        consultar('TEC'),
-      ]);
+      final resultados = await Future.wait([consultar('AMG'), consultarTec()]);
       return ResumenEncuesta(amg: resultados[0], tec: resultados[1]);
     }
     if (filtros.fuente == Fuente.tec) {
-      return ResumenEncuesta(tec: await consultar('TEC'));
+      return ResumenEncuesta(tec: await consultarTec());
     }
     return ResumenEncuesta(amg: await consultar('AMG'));
   }
@@ -345,110 +171,96 @@ class _DashboardPageState extends State<DashboardPage> {
     });
   }
 
-  Future<void> _abrirFiltros({String? tema}) async {
+  Future<void> _abrirFiltros() async {
     final catalogos = _catalogos;
     if (catalogos == null) {
       mostrarAviso(
         context,
         'Filtros',
-        'Espera a que cargue el catálogo. Si ocurrió un error, pulsa Reintentar.',
+        'Espera a que carguen los resultados. Si ocurrió un error, pulsa Reintentar.',
       );
       return;
     }
-    final resultado = await Navigator.push<Filtros>(
+    final resultado = await mostrarPanel<Filtros>(
       context,
-      MaterialPageRoute(
-        builder: (_) => FiltrosPage(
-          initial: _filtros.copyWith(tema: tema),
-          catalogos: catalogos,
-        ),
+      titulo: 'Filtros',
+      contenido: (_) => PanelFiltros(
+        inicial: _filtros,
+        catalogos: catalogos,
+        conFuente: _filtros.fuente != Fuente.comparar,
       ),
     );
     if (!mounted || resultado == null) return;
     _actualizar(resultado);
   }
 
-  void _cambiarFuente(Fuente fuente) =>
-      _actualizar(_filtros.copyWith(fuente: fuente));
+  void _abrirDimension(String nombre, String? codigo) {
+    if (codigo == null) {
+      _scroll.animateTo(
+        0,
+        duration: Movimiento.medio,
+        curve: Movimiento.entrada,
+      );
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => DimensionPage(
+          api: _api,
+          nombre: nombre,
+          dimension: codigo,
+          fuente: _filtros.fuente == Fuente.tec ? 'TEC' : 'AMG',
+          edadVisible: _filtros.edadVisible,
+          grupoEdad: _filtros.edad == 'Todos' || _catalogos == null
+              ? null
+              : _catalogos!.codigoEdad(_filtros.edad),
+        ),
+      ),
+    );
+  }
 
-  Widget _contenido() {
-    final dimension = switch (_filtros.tema) {
-      'Salud' => 'salud',
-      'Educación y trabajo' => 'educacion_trabajo',
-      'Seguridad' => 'seguridad',
-      'Tiempo libre' => 'tiempo_libre',
-      'Hogar y familia' => 'hogar_familia',
-      'Comunidad' => 'comunidad',
-      'Transporte' => 'transporte',
-      _ => null,
-    };
-    if (dimension != null && _catalogos != null) {
-      return DimensionContenido(
-        key: ObjectKey(_consulta),
-        api: _api,
-        dimension: dimension,
-        fuente: _filtros.fuente == Fuente.comparar
-            ? 'COMPARAR'
-            : _filtros.fuente == Fuente.tec
-            ? 'TEC'
-            : 'AMG',
-        municipio: null,
-        grupoEdad: _filtros.edad == 'Todos'
-            ? null
-            : _catalogos!.codigoEdad(_filtros.edad),
-      );
-    }
-    if (_filtros.tema != 'Bienestar subjetivo') {
-      return EstadoConsulta(
-        titulo: 'Esta dimensión aún no está disponible',
-        etiquetaAccion: 'Ver bienestar subjetivo',
-        mensaje: 'Esta dimensión todavía no está conectada a sus preguntas originales.',
-        reintentar: () =>
-            _actualizar(_filtros.copyWith(tema: 'Bienestar subjetivo')),
-      );
-    }
+  Widget _resultados() {
     return FutureBuilder<ResumenEncuesta>(
       // Impide mostrar resultados de filtros anteriores durante una nueva consulta.
       key: ObjectKey(_consulta),
       future: _consulta,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const Panel(
-            child: Padding(
-              padding: EdgeInsets.all(32),
-              child: Center(
-                child: CircularProgressIndicator(color: Marca.azul),
-              ),
-            ),
-          );
+          return const _EsqueletoIndicadores();
         }
         if (snapshot.hasError) {
           final error = snapshot.error;
           final sinPermiso =
               error is PostgrestException && error.code == '42501';
-          return EstadoConsulta(
+          return EstadoPantalla(
+            icono: sinPermiso ? Icons.lock_outline : Icons.cloud_off_outlined,
             titulo: sinPermiso
                 ? 'Tu cuenta aún no tiene acceso'
                 : 'No se pudieron cargar los resultados',
             mensaje: sinPermiso
                 ? 'La sesión está iniciada, pero esta cuenta necesita autorización para consultar la encuesta.'
                 : 'Revisa tu conexión y vuelve a intentarlo.',
-            reintentar: () => _actualizar(_filtros),
+            accion: 'Reintentar',
+            alPulsar: () => _actualizar(_filtros),
           );
         }
         final resumen = snapshot.data!;
         if (_filtros.fuente == Fuente.comparar) {
           return ComparacionContenido(resumen: resumen);
         }
-        final indicadores = _filtros.fuente == Fuente.tec
-            ? resumen.tec!
-            : resumen.amg!;
-        if (indicadores.nMuestra == 0) {
-          return EstadoConsulta(
-            titulo: _filtros.fuente == Fuente.tec
-                ? 'La encuesta Tec aún no tiene datos para esta selección'
+        final tec = _filtros.fuente == Fuente.tec;
+        final indicadores = tec ? resumen.tec : resumen.amg!;
+        if (indicadores == null || indicadores.nMuestra == 0) {
+          return EstadoPantalla(
+            icono: Icons.hourglass_empty,
+            titulo: tec
+                ? 'Todavía no hay datos Tec para esta selección'
                 : 'Sin respuestas para esta selección',
-            mensaje: 'Prueba con otros filtros. Los resultados aparecerán cuando existan respuestas disponibles.',
+            mensaje: tec
+                ? 'Los resultados Tec aparecerán cuando existan respuestas disponibles. Mientras tanto, consulta el total AMG.'
+                : 'Prueba con otro grupo de edad.',
+            accion: 'Cambiar filtros',
+            alPulsar: _abrirFiltros,
           );
         }
         return ResumenContenido(indicadores: indicadores);
@@ -459,187 +271,221 @@ class _DashboardPageState extends State<DashboardPage> {
   @override
   Widget build(BuildContext context) {
     final comparar = _filtros.fuente == Fuente.comparar;
+    final tec = _filtros.fuente == Fuente.tec;
 
     return Scaffold(
       appBar: cabecera(context),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 430),
-          child: ListView(
-            padding: const EdgeInsets.all(20),
-            children: [
-              TituloPagina(
-                etiqueta: comparar
-                    ? 'DOS COMUNIDADES · UNA CONVERSACIÓN'
-                    : 'ENCUESTA DE BIENESTAR · 2026',
-                titulo: comparar
-                    ? 'Dos miradas,\nun mismo territorio.'
-                    : _filtros.fuente == Fuente.tec
-                    ? '¿Cómo vive\nla comunidad Tec?'
-                    : '¿Cómo viven\nlas juventudes del AMG?',
+      body: RefreshIndicator(
+        color: Marca.azul,
+        onRefresh: () async {
+          _actualizar(_filtros);
+          await _consulta.catchError((_) => const ResumenEncuesta());
+        },
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: ListView(
+              controller: _scroll,
+              padding: const EdgeInsets.fromLTRB(
+                Espacio.xl,
+                Espacio.s,
+                Espacio.xl,
+                Espacio.xxl,
               ),
-              const SizedBox(height: 16),
-              SelectorFuente(value: _filtros.fuente, onChanged: _cambiarFuente),
-              if (_filtros.fuente != Fuente.amg) ...[
-                const SizedBox(height: 8),
+              children: [
                 Text(
-                  'Tec: muestra voluntaria sin ponderar; comparación descriptiva. '
-                  'En el filtro 15–19 años, Tec solo incluye edades 18–19.',
-                  style: estilo(11, color: Marca.secundario),
+                  comparar
+                      ? 'AMG Y COMUNIDAD TEC'
+                      : 'ENCUESTA DE BIENESTAR · ${tec ? 'TEC' : 'AMG'} 2026',
+                  style: estilo(
+                    12,
+                    peso: FontWeight.w700,
+                    color: Marca.secundario,
+                  ).copyWith(letterSpacing: 1),
                 ),
-              ],
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => _abrirFiltros(),
-                      child: Text(
-                        _filtros.edadVisible,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: estilo(12, peso: FontWeight.w600),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  SizedBox(
-                    width: 48,
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(padding: EdgeInsets.zero),
-                      onPressed: () => _abrirFiltros(),
-                      child: const Icon(Icons.tune, size: 22),
-                    ),
+                const SizedBox(height: Espacio.s),
+                Text(
+                  comparar
+                      ? 'Dos miradas, un mismo territorio'
+                      : tec
+                      ? '¿Cómo vive la comunidad Tec?'
+                      : '¿Cómo viven las juventudes del AMG?',
+                  style: estilo(28, peso: FontWeight.w800),
+                ),
+                const SizedBox(height: Espacio.l),
+                _BarraFiltros(filtros: _filtros, alPulsar: _abrirFiltros),
+                if (tec) ...[
+                  const SizedBox(height: Espacio.m),
+                  Text(
+                    'Tec: muestra voluntaria sin ponderar. En 15–19 años, Tec solo incluye edades 18–19.',
+                    style: estilo(13, color: Marca.secundario),
                   ),
                 ],
-              ),
-              const SizedBox(height: 12),
-              _contenido(),
-              const SizedBox(height: 4),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  onPressed: () => _actualizar(_filtros),
-                  icon: const Icon(Icons.refresh, size: 18),
-                  label: const Text('Actualizar'),
+                const SizedBox(height: Espacio.xl),
+                AnimatedSwitcher(
+                  duration: Movimiento.medio,
+                  switchInCurve: Movimiento.entrada,
+                  layoutBuilder: (actual, previos) => Stack(
+                    alignment: Alignment.topLeft,
+                    children: [...previos, ?actual],
+                  ),
+                  child: KeyedSubtree(
+                    key: ObjectKey(_consulta),
+                    child: _resultados(),
+                  ),
                 ),
-              ),
-              if (!comparar) ...[
-                const SizedBox(height: 12),
-                Material(
-                  color: Marca.azulClaro,
-                  borderRadius: BorderRadius.circular(20),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(20),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(builder: (_) => const PreguntasPage()),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Row(
-                        children: [
-                          const CircleAvatar(
-                            radius: 22,
-                            backgroundColor: Marca.azul,
-                            child: Icon(Icons.mic_none, color: Colors.white),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Pregúntale a los datos',
-                                  style: estilo(13, peso: FontWeight.w600),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  'Consulta por texto o voz',
-                                  style: estilo(12, color: Marca.secundario),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
+                if (!comparar) ...[
+                  const SizedBox(height: Espacio.xl),
+                  _AccesoPreguntas(
+                    alPulsar: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const PreguntasPage(),
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'Explora otras dimensiones',
-                  style: estilo(13, peso: FontWeight.w600),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: ['Salud', 'Seguridad', 'Transporte']
-                      .map(
-                        (tema) => OutlinedButton(
-                      onPressed: () => _abrirFiltros(tema: tema),
-                      child: Text(tema, style: estilo(12)),
-                    ),
-                  )
-                      .toList(),
-                ),
+                  const SizedBox(height: Espacio.xxl),
+                  Text(
+                    'Explora las dimensiones',
+                    style: estilo(20, peso: FontWeight.w800),
+                  ),
+                  const SizedBox(height: Espacio.m),
+                  _RejillaDimensiones(alElegir: _abrirDimension),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: comparar ? 1 : 0,
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
-        indicatorColor: Marca.amarilloClaro,
-        elevation: 0,
-        height: 76,
-        onDestinationSelected: (index) {
-          switch (index) {
-            case 0:
-              _cambiarFuente(Fuente.amg);
-              break;
-            case 1:
-              _cambiarFuente(Fuente.comparar);
-              break;
-            case 2:
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const ParticipaPage()),
-              );
-              break;
-            case 3:
-              Navigator.of(context).push(
-                MaterialPageRoute<void>(builder: (_) => const DonationsPage()),
-              );
-              break;
-          }
-        },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined, color: Marca.azul),
-            label: 'Inicio',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.bar_chart, color: Marca.azul),
-            label: 'Comparar',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.assignment_outlined, color: Marca.azul),
-            label: 'Participa',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.favorite_border, color: Marca.azul),
-            label: 'Apoya',
-          ),
-        ],
+      bottomNavigationBar: DecoratedBox(
+        decoration: const BoxDecoration(
+          border: Border(top: BorderSide(color: Marca.borde)),
+        ),
+        child: NavigationBar(
+          selectedIndex: comparar ? 1 : 0,
+          onDestinationSelected: (index) {
+            switch (index) {
+              case 0:
+                if (comparar) {
+                  _actualizar(_filtros.copyWith(fuente: Fuente.amg));
+                }
+              case 1:
+                if (!comparar) {
+                  _actualizar(_filtros.copyWith(fuente: Fuente.comparar));
+                }
+              case 2:
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const ParticipaPage(),
+                  ),
+                );
+              case 3:
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const DonationsPage(),
+                  ),
+                );
+            }
+          },
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home),
+              label: 'Inicio',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.bar_chart_outlined),
+              selectedIcon: Icon(Icons.bar_chart),
+              label: 'Comparar',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.assignment_outlined),
+              selectedIcon: Icon(Icons.assignment),
+              label: 'Participa',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.favorite_border),
+              selectedIcon: Icon(Icons.favorite),
+              label: 'Apoya',
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
+class _BarraFiltros extends StatelessWidget {
+  final Filtros filtros;
+  final VoidCallback alPulsar;
+  const _BarraFiltros({required this.filtros, required this.alPulsar});
+
+  @override
+  Widget build(BuildContext context) {
+    final resumen = [
+      if (filtros.fuente != Fuente.comparar) filtros.fuente.nombre,
+      'Todos los municipios',
+      filtros.edadVisible,
+    ].join(' · ');
+    return Material(
+      color: Marca.superficie,
+      borderRadius: bordeRedondo,
+      child: InkWell(
+        borderRadius: bordeRedondo,
+        onTap: alPulsar,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: Espacio.l,
+            vertical: Espacio.m,
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.tune, color: Marca.azul, size: 20),
+              const SizedBox(width: Espacio.m),
+              Expanded(
+                child: Text(
+                  resumen,
+                  style: estilo(14, peso: FontWeight.w600),
+                  semanticsLabel: 'Filtros: $resumen. Cambiar filtros',
+                ),
+              ),
+              const Icon(Icons.expand_more, color: Marca.secundario),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EsqueletoIndicadores extends StatelessWidget {
+  const _EsqueletoIndicadores();
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'Cargando resultados',
+    child: const Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Esqueleto(ancho: 160, alto: 14),
+        SizedBox(height: Espacio.m),
+        Esqueleto(ancho: 180, alto: 56),
+        SizedBox(height: Espacio.m),
+        Esqueleto(alto: 10),
+        SizedBox(height: Espacio.xl),
+        Row(
+          children: [
+            Expanded(child: Esqueleto(alto: 96)),
+            SizedBox(width: Espacio.l),
+            Expanded(child: Esqueleto(alto: 96)),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
 // ------------------------------------------------------------
-// RESUMEN Y GRÁFICA CIRCULAR
+// INDICADORES
 // ------------------------------------------------------------
 
 class ResumenContenido extends StatelessWidget {
@@ -649,156 +495,105 @@ class ResumenContenido extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lectura = Column(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'Satisfacción\ncon la vida',
-          style: estilo(17, peso: FontWeight.w700),
+        Aparecer(
+          child: _IndicadorPrincipal(
+            valor: indicadores.satisfaccion,
+            descripcion: indicadores.filas[0].etiquetaPositiva,
+          ),
         ),
-        const SizedBox(height: 8),
-        Text(
-          indicadores.filas[0].etiquetaPositiva,
-          style: estilo(12, color: Marca.secundario),
-        ),
-      ],
-    );
-
-    final grafica = Semantics(
-      label:
-      'Satisfacción con la vida: ${indicadores.satisfaccion == null ? 'porcentaje no disponible' : porcentaje(indicadores.satisfaccion)}',
-      child: SizedBox(
-        width: 132,
-        height: 132,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Positioned.fill(
-              child: CircularProgressIndicator(
-                semanticsValue: indicadores.satisfaccion == null
-                    ? 'Porcentaje no disponible'
-                    : porcentaje(indicadores.satisfaccion),
-                value:
-                (indicadores.satisfaccion ?? 0) /
-                    100, // Sin dato: anillo vacío, texto —.
-                strokeWidth: 14,
-                color: Marca.amarillo,
-                backgroundColor: Marca.azulClaro,
-              ),
-            ),
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox(
-                  width: 106,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      porcentaje(indicadores.satisfaccion),
-                      style: estilo(28, peso: FontWeight.w700),
-                    ),
-                  ),
-                ),
-                Text(
-                  'satisfacción',
-                  style: estilo(10, color: Marca.secundario),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-
-    return Column(
-      children: [
-        Panel(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        const SizedBox(height: Espacio.xl),
+        const Divider(),
+        const SizedBox(height: Espacio.xl),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Bienestar subjetivo',
-                      style: estilo(17, peso: FontWeight.w700),
-                    ),
+              Expanded(
+                child: Aparecer(
+                  orden: 1,
+                  child: TarjetaIndicador(
+                    titulo: 'Felicidad',
+                    valor: indicadores.felicidad,
+                    descripcion: indicadores.filas[1].etiquetaPositiva,
+                    nValidas: indicadores.filas[1].nValidas,
+                    acento: Marca.amarillo,
                   ),
-                  IconButton(
-                    tooltip: 'Acerca del indicador',
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(
-                      minWidth: 32,
-                      minHeight: 32,
-                    ),
-                    icon: const Icon(
-                      Icons.info_outline,
-                      size: 19,
-                      color: Marca.azul,
-                    ),
-                    onPressed: () => mostrarAviso(
-                      context,
-                      'Satisfacción con la vida',
-                      'Respuestas Algo o Muy satisfecha/o (códigos 4 y 5). '
-                          'El porcentaje se calcula sobre el total seleccionado, incluyendo NS/NC. '
-                          'AMG utiliza el factor de expansión de la encuesta. ',
-                    ),
+                ),
+              ),
+              const VerticalDivider(width: Espacio.xxl),
+              Expanded(
+                child: Aparecer(
+                  orden: 2,
+                  child: TarjetaIndicador(
+                    titulo: 'Salud mental',
+                    valor: indicadores.saludMental,
+                    descripcion: indicadores.filas[2].etiquetaPositiva,
+                    nValidas: indicadores.filas[2].nValidas,
+                    acento: Marca.rojo,
                   ),
-                ],
+                ),
               ),
-              const SizedBox(height: 16),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  if (constraints.maxWidth < 300) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Center(child: grafica),
-                        const SizedBox(height: 20),
-                        lectura,
-                      ],
-                    );
-                  }
-
-                  return Row(
-                    children: [
-                      grafica,
-                      const SizedBox(width: 22),
-                      Expanded(child: lectura),
-                    ],
-                  );
-                },
-              ),
-              const SizedBox(height: 18),
-              NotaDatos(indicadores: indicadores),
             ],
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: Espacio.xl),
+        NotaDatos(indicadores: indicadores),
+      ],
+    );
+  }
+}
+
+class _IndicadorPrincipal extends StatelessWidget {
+  final double? valor;
+  final String descripcion;
+  const _IndicadorPrincipal({required this.valor, required this.descripcion});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
         Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: TarjetaIndicador(
-                titulo: 'Felicidad',
-                valor: indicadores.felicidad,
-                descripcion: indicadores.filas[1].etiquetaPositiva,
-                nValidas: indicadores.filas[1].nValidas,
-                acento: Marca.amarillo,
+            Flexible(
+              child: Text(
+                'Satisfacción con la vida',
+                style: estilo(16, peso: FontWeight.w700),
               ),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: TarjetaIndicador(
-                titulo: 'Salud mental',
-                valor: indicadores.saludMental,
-                descripcion: indicadores.filas[2].etiquetaPositiva,
-                nValidas: indicadores.filas[2].nValidas,
-                acento: Marca.rojo,
+            IconButton(
+              tooltip: 'Acerca del indicador',
+              icon: const Icon(Icons.info_outline, size: 20),
+              color: Marca.secundario,
+              onPressed: () => mostrarAviso(
+                context,
+                'Satisfacción con la vida',
+                'Respuestas Algo o Muy satisfecha/o (códigos 4 y 5). El porcentaje se '
+                    'calcula sobre el total seleccionado, incluyendo NS/NC. AMG utiliza '
+                    'el factor de expansión de la encuesta.',
               ),
             ),
           ],
         ),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: PorcentajeAnimado(
+            valor: valor,
+            decimales: 2,
+            estiloTexto: estiloNumero(64, color: Marca.azul),
+          ),
+        ),
+        const SizedBox(height: Espacio.xs),
+        Text(
+          valor == null ? 'Porcentaje no disponible' : descripcion,
+          style: estilo(15, color: Marca.secundario),
+        ),
+        const SizedBox(height: Espacio.l),
+        BarraAnimada(valor: valor, color: Marca.amarillo, alto: 12),
       ],
     );
   }
@@ -822,37 +617,152 @@ class TarjetaIndicador extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Panel(
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 7,
-                height: 7,
-                decoration: BoxDecoration(
-                  color: acento,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(titulo, style: estilo(12, peso: FontWeight.w600)),
-              ),
-            ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(color: acento, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: Espacio.s),
+            Expanded(
+              child: Text(titulo, style: estilo(14, peso: FontWeight.w700)),
+            ),
+          ],
+        ),
+        const SizedBox(height: Espacio.s),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: PorcentajeAnimado(
+            valor: valor,
+            decimales: 2,
+            estiloTexto: estiloNumero(36),
           ),
-          const SizedBox(height: 4),
-          Text(porcentaje(valor), style: estilo(28, peso: FontWeight.w700)),
-          Text(
-            '$descripcion\n${valor == null ? 'Porcentaje no disponible' : '$nValidas respuestas válidas'}',
-            style: estilo(11, color: Marca.secundario),
-          ),
-        ],
-      ),
+        ),
+        const SizedBox(height: Espacio.xs),
+        Text(descripcion, style: estilo(14, color: Marca.secundario)),
+        Text(
+          valor == null
+              ? 'Porcentaje no disponible'
+              : '${_miles(nValidas)} respuestas válidas',
+          style: estilo(13, color: Marca.secundario),
+        ),
+      ],
     );
   }
+}
+
+class _AccesoPreguntas extends StatelessWidget {
+  final VoidCallback alPulsar;
+  const _AccesoPreguntas({required this.alPulsar});
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Marca.azul,
+    borderRadius: bordeRedondo,
+    child: InkWell(
+      borderRadius: bordeRedondo,
+      onTap: alPulsar,
+      child: Padding(
+        padding: const EdgeInsets.all(Espacio.l),
+        child: Row(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.14),
+                borderRadius: bordeRedondo,
+              ),
+              child: const Icon(Icons.mic_none, color: Colors.white),
+            ),
+            const SizedBox(width: Espacio.l),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Pregúntale a los datos',
+                    style: estilo(
+                      16,
+                      peso: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: Espacio.xs),
+                  Text(
+                    'Consulta por texto o voz',
+                    style: estilo(
+                      14,
+                      color: Colors.white.withValues(alpha: 0.8),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.arrow_forward, color: Colors.white),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _RejillaDimensiones extends StatelessWidget {
+  final void Function(String nombre, String? codigo) alElegir;
+  const _RejillaDimensiones({required this.alElegir});
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final ancho = (constraints.maxWidth - Espacio.m) / 2;
+      return Wrap(
+        spacing: Espacio.m,
+        runSpacing: Espacio.m,
+        children: [
+          for (final (i, (nombre, codigo, icono)) in dimensiones.indexed)
+            SizedBox(
+              width: ancho,
+              child: Aparecer(
+                orden: i,
+                child: Material(
+                  color: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: bordeRedondo,
+                    side: const BorderSide(color: Marca.borde),
+                  ),
+                  child: InkWell(
+                    borderRadius: bordeRedondo,
+                    onTap: () => alElegir(nombre, codigo),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 96),
+                      child: Padding(
+                        padding: const EdgeInsets.all(Espacio.l),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(icono, color: Marca.azul),
+                            const SizedBox(height: Espacio.m),
+                            Text(
+                              nombre,
+                              style: estilo(14, peso: FontWeight.w700),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      );
+    },
+  );
 }
 
 // ------------------------------------------------------------
@@ -867,133 +777,69 @@ class ComparacionContenido extends StatelessWidget {
   Widget build(BuildContext context) {
     const titulos = ['Satisfacción con la vida', 'Felicidad', 'Salud mental'];
     final amg = resumen.amg!;
-    final tec = resumen.tec!;
-    final satisfaccionAmg = amg.satisfaccion;
-    final satisfaccionTec = tec.satisfaccion;
-    final diferencia = satisfaccionAmg == null || satisfaccionTec == null
-        ? null
-        : satisfaccionTec - satisfaccionAmg;
+    final tec = resumen.tec;
+    final tecSinDatos = tec == null || tec.nMuestra == 0;
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Panel(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'AMG y comunidad Tec',
-                style: estilo(17, peso: FontWeight.w700),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Porcentaje de respuestas positivas',
-                style: estilo(11, color: Marca.secundario),
-              ),
-              const SizedBox(height: 16),
-              const Row(
-                children: [
-                  Leyenda(nombre: 'AMG', color: Marca.amarillo),
-                  SizedBox(width: 28),
-                  Leyenda(nombre: 'Tec', color: Marca.rojo),
-                ],
-              ),
-              const SizedBox(height: 18),
-              for (var i = 0; i < titulos.length; i++) ...[
-                Text(titulos[i], style: estilo(12)),
-                const SizedBox(height: 8),
+        const Row(
+          children: [
+            Leyenda(nombre: 'AMG', color: Marca.serieAmg),
+            SizedBox(width: Espacio.xl),
+            Leyenda(nombre: 'Tec', color: Marca.serieTec),
+          ],
+        ),
+        const SizedBox(height: Espacio.xl),
+        for (var i = 0; i < titulos.length; i++) ...[
+          Aparecer(
+            orden: i,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(titulos[i], style: estilo(16, peso: FontWeight.w700)),
+                const SizedBox(height: Espacio.m),
                 BarraDato(
                   fuente: 'AMG',
                   valor: amg.valores[i],
-                  color: Marca.amarillo,
+                  color: Marca.serieAmg,
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: Espacio.s),
                 BarraDato(
                   fuente: 'Tec',
-                  valor: tec.valores[i],
-                  color: Marca.rojo,
-                ),
-                const SizedBox(height: 18),
-              ],
-              Text(
-                'AMG: ${amg.conteosPublicables ? '${amg.nMuestra} cuestionarios' : 'conteo no publicable'} · '
-                'Tec: ${tec.conteosPublicables ? '${tec.nMuestra} cuestionarios' : 'conteo no publicable'}',
-                style: estilo(11, color: Marca.secundario),
-              ),
-              if (tec.nMuestra == 0 || amg.nMuestra == 0) ...[
-                const SizedBox(height: 8),
-                Text(
-                  '—: no hay respuestas de esa fuente para esta selección.',
-                  style: estilo(11, color: Marca.secundario),
+                  valor: tecSinDatos ? null : tec.valores[i],
+                  color: Marca.serieTec,
+                  sinDatos: tecSinDatos,
                 ),
               ],
-              if (tec.tieneMuestraInsuficiente ||
-                  amg.tieneMuestraInsuficiente) ...[
-                const SizedBox(height: 8),
-                Text(
-                  '—: muestra insuficiente para publicar el porcentaje.',
-                  style: estilo(11, color: Marca.secundario),
-                ),
-              ],
-            ],
+            ),
           ),
+          const SizedBox(height: Espacio.xl),
+        ],
+        Text(
+          'AMG: ${amg.conteosPublicables ? '${_miles(amg.nMuestra)} cuestionarios' : 'conteo no publicable'} · '
+          'Tec: ${tecSinDatos
+              ? 'sin datos'
+              : tec.conteosPublicables
+              ? '${_miles(tec.nMuestra)} cuestionarios'
+              : 'conteo no publicable'}',
+          style: estilo(13, color: Marca.secundario),
         ),
-        const SizedBox(height: 12),
-        Panel(
-          color: Marca.amarilloClaro,
-          child: Row(
-            children: [
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    diferencia == null
-                        ? '—'
-                        : '${diferencia >= 0 ? '+' : ''}${diferencia.toStringAsFixed(2)}',
-                    style: estilo(30, peso: FontWeight.w700),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                flex: 2,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'puntos porcentuales',
-                      style: estilo(13, peso: FontWeight.w600),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      diferencia == null
-                          ? 'Se necesitan resultados disponibles de ambas fuentes para calcular la diferencia.'
-                          : 'en satisfacción con la vida (Tec vs. AMG).',
-                      style: estilo(11),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+        if ((tec?.tieneMuestraInsuficiente ?? false) ||
+            amg.tieneMuestraInsuficiente) ...[
+          const SizedBox(height: Espacio.xs),
+          Text(
+            '—: muestra insuficiente para publicar el porcentaje.',
+            style: estilo(13, color: Marca.secundario),
           ),
-        ),
-        const SizedBox(height: 12),
-        Panel(
-          color: Marca.azulClaro,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Compara con contexto',
-                style: estilo(13, peso: FontWeight.w600),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'AMG utiliza porcentajes ponderados. Tec describe a quienes participan; '
-                    'no representa a toda la comunidad. Ambos porcentajes incluyen NS/NC en el total.',
-                style: estilo(11),
-              ),
-            ],
-          ),
+        ],
+        const SizedBox(height: Espacio.l),
+        const AvisoEnLinea(
+          tipo: TipoAviso.info,
+          titulo: 'Compara con contexto',
+          mensaje:
+              'AMG usa porcentajes ponderados. Tec describe a quienes participan y no '
+              'equivale a una muestra representativa de toda la comunidad. Ambos incluyen NS/NC en el total.',
         ),
       ],
     );
@@ -1012,12 +858,15 @@ class Leyenda extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          width: 12,
+          height: 12,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(3),
+          ),
         ),
-        const SizedBox(width: 6),
-        Text(nombre, style: estilo(11)),
+        const SizedBox(width: Espacio.s),
+        Text(nombre, style: estilo(14, peso: FontWeight.w600)),
       ],
     );
   }
@@ -1027,259 +876,153 @@ class BarraDato extends StatelessWidget {
   final String fuente;
   final double? valor;
   final Color color;
+  final bool sinDatos;
 
   const BarraDato({
     super.key,
     required this.fuente,
     required this.valor,
     required this.color,
+    this.sinDatos = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final texto = sinDatos ? 'Sin datos' : porcentaje(valor);
     return Semantics(
       label:
-      '$fuente: ${valor == null ? 'porcentaje no disponible' : porcentaje(valor)}',
-      child: Row(
-        children: [
-          Expanded(
-            child: Container(
-              height: 10,
-              alignment: Alignment.centerLeft,
-              decoration: BoxDecoration(
-                color: Marca.fondo,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: FractionallySizedBox(
-                widthFactor:
-                (valor ?? 0) / 100, // Sin dato: barra vacía, texto —.
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: color,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
+          '$fuente: ${valor == null ? (sinDatos ? 'sin datos' : 'porcentaje no disponible') : porcentaje(valor)}',
+      child: ExcludeSemantics(
+        child: Row(
+          children: [
+            SizedBox(width: 40, child: Text(fuente, style: estilo(13))),
+            Expanded(
+              child: BarraAnimada(valor: valor, color: color),
+            ),
+            const SizedBox(width: Espacio.m),
+            SizedBox(
+              width: 76,
+              child: Text(
+                texto,
+                textAlign: TextAlign.right,
+                style: estilo(
+                  14,
+                  peso: FontWeight.w700,
+                  color: sinDatos ? Marca.secundario : Marca.tinta,
                 ),
               ),
             ),
-          ),
-          const SizedBox(width: 8),
-          SizedBox(
-            width: 56,
-            child: Text(porcentaje(valor), style: estilo(11)),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
 // ------------------------------------------------------------
-// PANTALLA DE FILTROS
-// Los cambios se aplican únicamente al pulsar "Aplicar filtros".
+// PANEL DE FILTROS
+// Los cambios se aplican únicamente al pulsar "Aplicar".
 // ------------------------------------------------------------
 
-class FiltrosPage extends StatefulWidget {
-  final Filtros initial;
+class PanelFiltros extends StatefulWidget {
+  final Filtros inicial;
   final CatalogosJcv catalogos;
+  final bool conFuente;
 
-  const FiltrosPage({
+  const PanelFiltros({
     super.key,
-    required this.initial,
+    required this.inicial,
     required this.catalogos,
+    this.conFuente = true,
   });
 
   @override
-  State<FiltrosPage> createState() => _FiltrosPageState();
+  State<PanelFiltros> createState() => _PanelFiltrosState();
 }
 
-class _FiltrosPageState extends State<FiltrosPage> {
-  late Filtros _borrador;
+class _PanelFiltrosState extends State<PanelFiltros> {
+  late Filtros _borrador = widget.inicial;
 
-  @override
-  void initState() {
-    super.initState();
-    _borrador = widget.initial;
-  }
-
-  Widget _label(String texto) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Text(texto, style: estilo(13, peso: FontWeight.w600)),
-    );
-  }
+  Widget _chips<T>(
+    List<(T, String)> opciones,
+    T actual,
+    ValueChanged<T> alElegir,
+  ) => Wrap(
+    spacing: Espacio.s,
+    runSpacing: Espacio.s,
+    children: [
+      for (final (valor, nombre) in opciones)
+        ChoiceChip(
+          label: Text(nombre),
+          selected: valor == actual,
+          labelStyle: estilo(
+            14,
+            peso: FontWeight.w600,
+            color: valor == actual ? Colors.white : Marca.azul,
+          ),
+          onSelected: (_) => setState(() => alElegir(valor)),
+        ),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
     final edades = [
-      'Todos',
-      ...widget.catalogos.gruposEdad.map(
-            (opcion) => opcion.nombre.replaceFirst(' años', ''),
-      ),
+      ('Todos', '15–29 años'),
+      for (final opcion in widget.catalogos.gruposEdad)
+        (opcion.nombre.replaceFirst(' años', ''), opcion.nombre),
     ];
-    return Scaffold(
-      appBar: cabecera(context, volver: true),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 430),
-          child: ListView(
-            padding: const EdgeInsets.all(20),
-            children: [
-              const TituloPagina(
-                etiqueta: 'PERSONALIZA TU CONSULTA',
-                titulo: 'Elige qué quieres ver.',
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Consulta información agregada de las juventudes.',
-                style: estilo(12, color: Marca.secundario),
-              ),
-              const SizedBox(height: 20),
-              _label('Fuente de datos'),
-              SelectorFuente(
-                value: _borrador.fuente,
-                onChanged: (value) {
-                  setState(() {
-                    _borrador = _borrador.copyWith(fuente: value);
-                  });
-                },
-              ),
-              const SizedBox(height: 20),
-              _label('Edad'),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: edades.map((edad) {
-                  final seleccionada = _borrador.edad == edad;
-
-                  return ChoiceChip(
-                    label: Text(
-                      edad,
-                      style: estilo(
-                        12,
-                        peso: FontWeight.w600,
-                        color: seleccionada ? Colors.white : Marca.azul,
-                      ),
-                    ),
-                    selected: seleccionada,
-                    showCheckmark: false,
-                    selectedColor: Marca.azul,
-                    backgroundColor: Colors.white,
-                    side: BorderSide(
-                      color: seleccionada ? Marca.azul : Marca.borde,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    onSelected: (_) {
-                      setState(() {
-                        _borrador = _borrador.copyWith(edad: edad);
-                      });
-                    },
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 20),
-              _label('Dimensión temática'),
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final ancho = (constraints.maxWidth - 8) / 2;
-
-                  return Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: temas.map((tema) {
-                      final seleccionada = _borrador.tema == tema;
-
-                      return SizedBox(
-                        width: ancho,
-                        child: OutlinedButton(
-                          style: OutlinedButton.styleFrom(
-                            backgroundColor: seleccionada
-                                ? Marca.azul
-                                : Colors.white,
-                            side: BorderSide(
-                              color: seleccionada ? Marca.azul : Marca.borde,
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 12,
-                            ),
-                          ),
-                          onPressed: () {
-                            setState(() {
-                              _borrador = _borrador.copyWith(tema: tema);
-                            });
-                          },
-                          child: Text(
-                            tema,
-                            textAlign: TextAlign.center,
-                            style: estilo(
-                              12,
-                              peso: FontWeight.w600,
-                              color: seleccionada ? Colors.white : Marca.azul,
-                            ),
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  );
-                },
-              ),
-              const SizedBox(height: 16),
-              Panel(
-                color: Marca.azulClaro,
-                padding: const EdgeInsets.all(12),
-                child: Row(
-                  children: [
-                    const Icon(Icons.info_outline, size: 20, color: Marca.azul),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Se muestran resultados agregados.\n'
-                            'Nunca respuestas individuales.',
-                        style: estilo(11),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (widget.conFuente) ...[
+          const EtiquetaCampo('Fuente'),
+          _chips(
+            [(Fuente.amg, 'AMG'), (Fuente.tec, 'Tec')],
+            _borrador.fuente,
+            (v) => _borrador = _borrador.copyWith(fuente: v),
           ),
+          const SizedBox(height: Espacio.xl),
+        ],
+        const EtiquetaCampo('Municipio'),
+        Text(
+          'Todos los municipios del AMG. Los resultados por municipio aún no están disponibles.',
+          style: estilo(14, color: Marca.secundario),
         ),
-      ),
-      bottomNavigationBar: ColoredBox(
-        color: Colors.white,
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                TextButton(
-                  onPressed: () {
-                    setState(() {
-                      _borrador = const Filtros();
-                    });
-                  },
-                  child: Text(
-                    'Limpiar',
-                    style: estilo(13, peso: FontWeight.w600),
-                  ),
+        const SizedBox(height: Espacio.xl),
+        const EtiquetaCampo('Edad'),
+        _chips(
+          edades,
+          _borrador.edad,
+          (v) => _borrador = _borrador.copyWith(edad: v),
+        ),
+        const SizedBox(height: Espacio.xl),
+        const AvisoEnLinea(
+          tipo: TipoAviso.info,
+          titulo: 'Solo resultados agregados',
+          mensaje: 'Nunca se muestran respuestas individuales.',
+        ),
+        const SizedBox(height: Espacio.xl),
+        Row(
+          children: [
+            TextButton(
+              onPressed: () => setState(
+                () => _borrador = Filtros(
+                  fuente: widget.conFuente ? Fuente.amg : widget.inicial.fuente,
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: () {
-                      Navigator.pop(context, _borrador);
-                    },
-                    child: const Text('Aplicar filtros'),
-                  ),
-                ),
-              ],
+              ),
+              child: const Text('Limpiar'),
             ),
-          ),
+            const SizedBox(width: Espacio.m),
+            Expanded(
+              child: FilledButton(
+                onPressed: () => Navigator.pop(context, _borrador),
+                child: const Text('Aplicar'),
+              ),
+            ),
+          ],
         ),
-      ),
+      ],
     );
   }
 }
