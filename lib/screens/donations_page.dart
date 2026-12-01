@@ -7,7 +7,11 @@ import 'package:uuid/uuid.dart';
 import '../data/donations_api.dart';
 
 class DonationsPage extends StatefulWidget {
-  const DonationsPage({super.key});
+  const DonationsPage({super.key, this.api, this.stripeKey});
+
+  // Solo para pruebas: por defecto usa Supabase y la clave de --dart-define.
+  final DonationsApi? api;
+  final String? stripeKey;
 
   @override
   State<DonationsPage> createState() => _DonationsPageState();
@@ -16,8 +20,10 @@ class DonationsPage extends StatefulWidget {
 class _DonationsPageState extends State<DonationsPage> {
   static const _blue = Color(0xFF003E79);
   static const _yellow = Color(0xFFFFC425);
-  static const _stripeKey = String.fromEnvironment('STRIPE_PUBLISHABLE_KEY');
-  late final DonationsApi _api = DonationsApi(Supabase.instance.client);
+  late final String _stripeKey =
+      widget.stripeKey ?? const String.fromEnvironment('STRIPE_PUBLISHABLE_KEY');
+  late final DonationsApi _api =
+      widget.api ?? DonationsApi(Supabase.instance.client);
   final _custom = TextEditingController();
   int? _selected = 200;
   bool _receipt = false;
