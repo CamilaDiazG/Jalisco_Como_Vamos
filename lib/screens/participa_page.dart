@@ -97,7 +97,7 @@ class _ParticipaPageState extends State<ParticipaPage> {
       );
       if (mounted) setState(() => _receipt = receipt);
     } on PostgrestException catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(
           () => _error = e.code == '42501'
               ? 'Necesitas una cuenta institucional Tec con correo verificado.'
@@ -105,11 +105,13 @@ class _ParticipaPageState extends State<ParticipaPage> {
               ? 'Ya existe una respuesta de tu cuenta para esta encuesta.'
               : 'No se pudo enviar. Revisa tus respuestas y vuelve a intentar.',
         );
+      }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(
           () => _error = 'No se pudo enviar. Revisa tu conexión; tus respuestas siguen aquí.',
         );
+      }
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -140,7 +142,7 @@ class _ParticipaPageState extends State<ParticipaPage> {
       );
     }
     return DropdownButtonFormField<int>(
-      value: _answers[question.id],
+      initialValue: _answers[question.id],
       isExpanded: true,
       decoration: InputDecoration(
         labelText:
