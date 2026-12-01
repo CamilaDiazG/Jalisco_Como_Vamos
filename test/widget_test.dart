@@ -158,6 +158,23 @@ void main() {
     );
   });
 
+  testWidgets('avisa que Gemini gratuito puede usar el texto enviado', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PreguntasPage(
+          invoke: (_, _) => Completer<FunctionResponse>().future,
+        ),
+      ),
+    );
+    expect(
+      find.textContaining('puede usarlo para mejorar sus productos'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('No incluyas datos personales'), findsOneWidget);
+  });
+
   for (final data in [
     {'respuesta': 'contrato anterior'},
     {

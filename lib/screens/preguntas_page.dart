@@ -72,6 +72,7 @@ class _PreguntasPageState extends State<PreguntasPage>
           '(normalmente Google), que puede procesarla en sus servidores.\n\n'
           'Jalisco Cómo Vamos no recibe ni guarda tu audio. Si pulsas "Enviar pregunta", '
           'el texto llega a nuestro servidor y a Gemini, de Google, para buscar la respuesta. '
+          'En el nivel gratuito de Gemini, Google puede usar ese texto para mejorar sus productos. '
           'No incluyas datos personales.\n\n'
           'Si no quieres usar el micrófono, puedes escribir tu pregunta.',
         ),
@@ -278,7 +279,7 @@ class _PreguntasPageState extends State<PreguntasPage>
           ),
         ),
         const Text(
-          'Al pulsar el micrófono se escucha una frase. Revisa el texto antes de enviarlo. La app no guarda audio; el servicio de voz del dispositivo puede procesarlo en sus servidores. Al enviar, el texto llega a nuestro servidor y a Gemini, de Google. No incluyas datos personales.',
+          'Al pulsar el micrófono se escucha una frase. Revisa el texto antes de enviarlo. La app no guarda audio; el servicio de voz del dispositivo puede procesarlo en sus servidores. Al enviar, el texto llega a nuestro servidor y a Gemini, de Google, que en su nivel gratuito puede usarlo para mejorar sus productos. No incluyas datos personales.',
         ),
         Row(
           children: [
