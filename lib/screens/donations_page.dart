@@ -178,10 +178,17 @@ class _DonationsPageState extends State<DonationsPage> {
     _ => 'Pendiente',
   };
 
-  Widget _card(List<Widget> children) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.all(18),
-    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
+  // Material (y no un Container decorado) para que el CheckboxListTile pinte
+  // su efecto al tocar sobre la tarjeta.
+  Widget _card(List<Widget> children) => Material(
+    color: Colors.white,
+    borderRadius: BorderRadius.circular(18),
+    child: Padding(
+      padding: const EdgeInsets.all(18),
+      child: SizedBox(
+        width: double.infinity,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
+      ),
+    ),
   );
 }
