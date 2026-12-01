@@ -519,6 +519,14 @@ class _DashboardPageState extends State<DashboardPage> {
               ),
               const SizedBox(height: 16),
               SelectorFuente(value: _filtros.fuente, onChanged: _cambiarFuente),
+              if (_filtros.fuente != Fuente.amg) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Tec: muestra voluntaria sin ponderar; comparación descriptiva. '
+                  'En el filtro 15–19 años, Tec solo incluye edades 18–19.',
+                  style: estilo(11, color: Marca.secundario),
+                ),
+              ],
               const SizedBox(height: 12),
               Row(
                 children: [
