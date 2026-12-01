@@ -131,8 +131,8 @@ ThemeData temaJcv() {
       style: FilledButton.styleFrom(
         backgroundColor: Marca.azul,
         foregroundColor: Colors.white,
-        disabledBackgroundColor: Marca.azul.withValues(alpha: 0.85),
-        disabledForegroundColor: Colors.white,
+        disabledBackgroundColor: Marca.borde,
+        disabledForegroundColor: Marca.secundario,
         minimumSize: const Size(0, 52),
         textStyle: estilo(16, peso: FontWeight.w700),
         shape: forma,
