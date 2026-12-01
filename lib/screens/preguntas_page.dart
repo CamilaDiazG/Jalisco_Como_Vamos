@@ -265,11 +265,11 @@ class _PreguntasPageState extends State<PreguntasPage>
     super.dispose();
   }
 
+  // Comprobadas contra el servicio: estas preguntas sí encuentran fuentes.
   static const _sugerencias = [
     '¿Cómo está la satisfacción con la vida?',
-    '¿Qué tan felices se sienten?',
+    '¿Cómo está la felicidad?',
     '¿Cómo perciben su salud?',
-    '¿Qué tan seguros se sienten?',
   ];
 
   void _usarSugerencia(String texto) {
@@ -399,7 +399,7 @@ class _PreguntasPageState extends State<PreguntasPage>
             ],
             for (final (i, parte) in partes.indexed) ...[
               if (i > 0) const SizedBox(height: Espacio.m),
-              SelectableText(parte, style: estilo(15)),
+              _ParrafoRespuesta(texto: parte),
             ],
             const SizedBox(height: Espacio.l),
             Text('Fuentes citadas', style: estilo(14, peso: FontWeight.w700)),
@@ -483,6 +483,76 @@ List<String> _partesRespuesta(String respuesta) => respuesta
     .where((p) => p.isNotEmpty)
     .toList();
 
+const _titulosBienestar = {
+  'satisfaccion_vida': 'Satisfacción con la vida',
+  'felicidad': 'Felicidad',
+  'salud_mental': 'Salud mental',
+};
+
+/// Un extracto como "Título. Etiqueta: 12.5%. ... n válido=1; n muestra=2."
+/// se muestra con el título, una barra por porcentaje y el tamaño de muestra.
+class _ParrafoRespuesta extends StatelessWidget {
+  final String texto;
+  const _ParrafoRespuesta({required this.texto});
+
+  @override
+  Widget build(BuildContext context) {
+    final corte = texto.indexOf('. ');
+    if (corte < 0) return SelectableText(texto, style: estilo(15));
+    final titulo = texto.substring(0, corte);
+    var resto = texto.substring(corte + 2);
+    final datos = RegExp(r'([^.:]+?): (\d+(?:\.\d+)?)%\.\s*')
+        .allMatches(resto)
+        .map((m) => (m.group(1)!.trim(), double.parse(m.group(2)!)))
+        .toList();
+    resto = resto
+        .replaceAll(RegExp(r'([^.:]+?): (\d+(?:\.\d+)?)%\.\s*'), '')
+        .replaceAllMapped(
+          RegExp(r'n válido=(\d+); n muestra=(\d+)\.'),
+          (m) => '${m[1]} respuestas válidas de ${m[2]} cuestionarios.',
+        )
+        .replaceAll('..', '.')
+        .trim();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          _titulosBienestar[titulo] ?? titulo,
+          style: estilo(16, peso: FontWeight.w700),
+        ),
+        const SizedBox(height: Espacio.s),
+        for (final (etiqueta, valor) in datos)
+          Padding(
+            padding: const EdgeInsets.only(bottom: Espacio.s),
+            child: Semantics(
+              label: '$etiqueta: $valor por ciento',
+              child: ExcludeSemantics(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(child: Text(etiqueta, style: estilo(14))),
+                        Text(
+                          '${valor.toStringAsFixed(2)}%',
+                          style: estilo(14, peso: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: Espacio.xs),
+                    BarraAnimada(valor: valor, color: Marca.azul, alto: 6),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        if (resto.isNotEmpty)
+          Text(resto, style: estilo(13, color: Marca.secundario)),
+      ],
+    );
+  }
+}
+
 const _nombresDimension = {
   'bienestar': 'Bienestar subjetivo',
   'educacion_trabajo': 'Educación y trabajo',
@@ -522,7 +592,9 @@ class _FuenteCitadaState extends State<_FuenteCitada> {
     final titulo = RegExp(r'ponderados\. (.+?)\. ')
         .firstMatch(parrafo)
         ?.group(1);
-    return titulo == null ? dimension : '$dimension · $titulo';
+    return titulo == null
+        ? dimension
+        : '$dimension · ${_titulosBienestar[titulo] ?? titulo}';
   }
 
   @override
