@@ -49,9 +49,12 @@ export default {
           currency: 'mxn',
           payment_method_types: ['card'],
           receipt_email: sendReceipt === true ? ctx.userClaims?.email : undefined,
-          metadata: { attempt_id: attemptId, user_id: userId },
+          // Sin user_id: el vínculo con la cuenta vive solo en donation_intents,
+          // que se desliga al borrar la cuenta. Stripe no debe conservarlo.
+          metadata: { attempt_id: attemptId },
         }, { idempotencyKey: `jcv-donation-${attemptId}` });
-      if (intent.amount !== amountMxn * 100 || intent.metadata.user_id !== userId) {
+      // La pertenencia al usuario ya se validó con donation_intents (existing.user_id).
+      if (intent.amount !== amountMxn * 100 || intent.metadata.attempt_id !== attemptId) {
         return new Response('Payment mismatch', { status: 409 });
       }
       if (!intent.client_secret) return new Response('Payment unavailable', { status: 503 });
