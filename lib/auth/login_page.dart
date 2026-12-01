@@ -19,6 +19,7 @@ class _LoginPageState extends State<LoginPage> {
   bool _ocupado = false;
   bool _ocultarPassword = true;
   String? _error;
+  String? _notice;
 
   @override
   void dispose() {
@@ -43,7 +44,7 @@ class _LoginPageState extends State<LoginPage> {
       if (!mounted) return;
       if (respuesta.session == null) {
         setState(
-              () => _error = 'No se abrió una sesión. Intenta entrar nuevamente.',
+          () => _error = 'No se abrió una sesión. Intenta entrar nuevamente.',
         );
       } else {
         _password.clear();
@@ -55,9 +56,50 @@ class _LoginPageState extends State<LoginPage> {
     } catch (_) {
       if (!mounted) return;
       setState(
-            () => _error =
-        'No se pudo conectar. Revisa tu conexión e intenta nuevamente.',
+        () => _error =
+            'No se pudo conectar. Revisa tu conexión e intenta nuevamente.',
       );
+    } finally {
+      if (mounted) setState(() => _ocupado = false);
+    }
+  }
+
+  Future<void> _registrarTec() async {
+    if (_ocupado || !_form.currentState!.validate()) return;
+    final email = _correo.text.trim().toLowerCase();
+    final domain = email.split('@').last;
+    if (domain != 'tec.mx' && !domain.endsWith('.tec.mx')) {
+      setState(() => _error = 'Usa tu correo institucional Tec.');
+      return;
+    }
+    if (_password.text.length < 12) {
+      setState(() => _error = 'Crea una contraseña de al menos 12 caracteres.');
+      return;
+    }
+    setState(() {
+      _ocupado = true;
+      _error = null;
+      _notice = null;
+    });
+    try {
+      await Supabase.instance.client.auth.signUp(
+        email: email,
+        password: _password.text,
+      );
+      if (mounted) {
+        setState(
+          () => _notice =
+              'Revisa tu correo Tec y confirma la cuenta antes de participar. '
+              'La encuesta se habilitará cuando el instrumento esté aprobado.',
+        );
+      }
+      _password.clear();
+    } on AuthException catch (error) {
+      if (mounted) setState(() => _error = mensajeAuth(error));
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'No se pudo registrar. Revisa tu conexión.');
+      }
     } finally {
       if (mounted) setState(() => _ocupado = false);
     }
@@ -103,7 +145,7 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                       const SizedBox(height: 8),
                       const Text(
-                        'Inicia sesión para consultar los resultados de la encuesta.',
+                        'Inicia sesión para explorar resultados o participar en la encuesta Tec.',
                       ),
                       const SizedBox(height: 24),
                       TextFormField(
@@ -148,11 +190,11 @@ class _LoginPageState extends State<LoginPage> {
                             onPressed: _ocupado
                                 ? null
                                 : () {
-                              setState(
-                                    () =>
-                                _ocultarPassword = !_ocultarPassword,
-                              );
-                            },
+                                    setState(
+                                      () =>
+                                          _ocultarPassword = !_ocultarPassword,
+                                    );
+                                  },
                             icon: Icon(
                               _ocultarPassword
                                   ? Icons.visibility_outlined
@@ -171,6 +213,10 @@ class _LoginPageState extends State<LoginPage> {
                           style: const TextStyle(color: Color(0xFFC60C46)),
                         ),
                       ],
+                      if (_notice != null) ...[
+                        const SizedBox(height: 16),
+                        Text(_notice!, style: const TextStyle(color: _azul)),
+                      ],
                       const SizedBox(height: 24),
                       FilledButton(
                         onPressed: _ocupado ? null : _entrar,
@@ -181,14 +227,19 @@ class _LoginPageState extends State<LoginPage> {
                         ),
                         child: _ocupado
                             ? const SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
                             : const Text('Entrar'),
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton(
+                        onPressed: _ocupado ? null : _registrarTec,
+                        child: const Text('Crear cuenta Tec para participar'),
                       ),
                     ],
                   ),

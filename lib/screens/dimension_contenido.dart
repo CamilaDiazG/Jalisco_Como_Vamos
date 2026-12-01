@@ -221,7 +221,7 @@ class _TarjetaPregunta extends StatelessWidget {
           else
             DistribucionChart(categorias: pregunta.categorias, vista: vista),
           const SizedBox(height: 14),
-          Text(
+          if (pregunta.publicable) Text(
             '${pregunta.nMuestra} cuestionarios · ${pregunta.nValidas} respuestas válidas',
             style: Theme.of(context).textTheme.bodySmall,
           ),

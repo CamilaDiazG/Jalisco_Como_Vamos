@@ -281,7 +281,7 @@ class NotaDatos extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       '${indicadores.ponderado ? 'Resultados ponderados' : 'Respuestas de participantes'}'
-          ' · ${indicadores.nMuestra} cuestionarios.\n'
+          '${indicadores.tieneMuestraInsuficiente ? '' : ' · ${indicadores.nMuestra} cuestionarios.'}\n'
           'Porcentajes sobre el total, incluyendo NS/NC.'
           '${indicadores.tieneMuestraInsuficiente ? '\n—: muestra insuficiente para publicar este porcentaje.' : ''}',
       style: estilo(11, color: Marca.secundario),
@@ -519,6 +519,14 @@ class _DashboardPageState extends State<DashboardPage> {
               ),
               const SizedBox(height: 16),
               SelectorFuente(value: _filtros.fuente, onChanged: _cambiarFuente),
+              if (_filtros.fuente != Fuente.amg) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Tec: muestra voluntaria sin ponderar; comparación descriptiva. '
+                  'En el filtro 15–19 años, Tec solo incluye edades 18–19.',
+                  style: estilo(11, color: Marca.secundario),
+                ),
+              ],
               const SizedBox(height: 12),
               Row(
                 children: [
@@ -877,7 +885,8 @@ class TarjetaIndicador extends StatelessWidget {
           const SizedBox(height: 4),
           Text(porcentaje(valor), style: estilo(28, peso: FontWeight.w700)),
           Text(
-            '$descripcion\n$nValidas respuestas válidas${valor == null ? '\nPorcentaje no disponible' : ''}',
+            valor == null ? '$descripcion\nPorcentaje no disponible'
+                : '$descripcion\n$nValidas respuestas válidas',
             style: estilo(11, color: Marca.secundario),
           ),
         ],
@@ -945,10 +954,11 @@ class ComparacionContenido extends StatelessWidget {
                 ),
                 const SizedBox(height: 18),
               ],
-              Text(
-                'AMG: ${amg.nMuestra} cuestionarios · Tec: ${tec.nMuestra} cuestionarios',
-                style: estilo(11, color: Marca.secundario),
-              ),
+              if (!amg.tieneMuestraInsuficiente && !tec.tieneMuestraInsuficiente)
+                Text(
+                  'AMG: ${amg.nMuestra} cuestionarios · Tec: ${tec.nMuestra} cuestionarios',
+                  style: estilo(11, color: Marca.secundario),
+                ),
               if (tec.nMuestra == 0 || amg.nMuestra == 0) ...[
                 const SizedBox(height: 8),
                 Text(
