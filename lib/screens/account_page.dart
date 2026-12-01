@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../auth/mensajes_auth.dart';
 import 'preguntas_page.dart';
 
 class AccountPage extends StatefulWidget {
@@ -43,7 +44,7 @@ class _AccountPageState extends State<AccountPage> {
       await action();
       if (mounted) setState(() => _message = message);
     } on AuthException catch (error) {
-      if (mounted) setState(() => _error = error.message);
+      if (mounted) setState(() => _error = mensajeAuth(error));
     } catch (_) {
       if (mounted) {
         setState(() => _error = 'No se pudo completar la acción. Intenta de nuevo.');
@@ -122,7 +123,7 @@ class _AccountPageState extends State<AccountPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       useRootNavigator: false,
-      builder: (_) => const _DeleteAccountDialog(),
+      builder: (_) => const DeleteAccountDialog(),
     );
     if (!mounted || confirmed != true) return;
     await _perform(() async {
@@ -209,14 +210,16 @@ class _AccountPageState extends State<AccountPage> {
   );
 }
 
-class _DeleteAccountDialog extends StatefulWidget {
-  const _DeleteAccountDialog();
+/// Confirmación de borrado: devuelve true solo si la persona escribe ELIMINAR.
+@visibleForTesting
+class DeleteAccountDialog extends StatefulWidget {
+  const DeleteAccountDialog({super.key});
 
   @override
-  State<_DeleteAccountDialog> createState() => _DeleteAccountDialogState();
+  State<DeleteAccountDialog> createState() => _DeleteAccountDialogState();
 }
 
-class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
+class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
   final _confirmation = TextEditingController();
 
   @override
@@ -234,7 +237,8 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
       children: [
         const Text(
           'Se borran tu cuenta, tus accesos y tus respuestas. No se puede deshacer. '
-          'Los registros de donaciones se conservan sin estar ligados a ti.',
+          'Tus donativos quedan registrados sin tu cuenta. Stripe, que procesa los '
+          'pagos, conserva sus propios registros del pago y, si pediste recibo, tu correo.',
         ),
         const SizedBox(height: 12),
         TextField(

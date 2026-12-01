@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../screens/dashboard_page.dart';
+import '../screens/preguntas_page.dart';
 import 'login_page.dart';
 
 /// Cambia de pantalla al entrar o salir; no deja rutas privadas detrás del login.
@@ -14,6 +15,7 @@ class AuthGate extends StatefulWidget {
 
 class _AuthGateState extends State<AuthGate> {
   late final Stream<AuthState> _authChanges;
+  String? _usuarioActual;
 
   @override
   void initState() {
@@ -35,6 +37,13 @@ class _AuthGateState extends State<AuthGate> {
         final session = snapshot.hasData
             ? snapshot.data!.session
             : Supabase.instance.client.auth.currentSession;
+
+        // Si sale la persona o entra otra, el aviso del micrófono se vuelve a
+        // mostrar: aceptarlo es personal y no pasa a la siguiente cuenta.
+        if (session?.user.id != _usuarioActual) {
+          _usuarioActual = session?.user.id;
+          reiniciarAvisoVoz();
+        }
 
         if (session == null) return const LoginPage();
 

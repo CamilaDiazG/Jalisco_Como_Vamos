@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -20,8 +22,14 @@ class _Voz {
 void reiniciarAvisoVoz() => _Voz.avisoAceptado = false;
 
 class PreguntasPage extends StatefulWidget {
-  const PreguntasPage({super.key, this.invoke});
+  const PreguntasPage({
+    super.key,
+    this.invoke,
+    this.limiteEspera = const Duration(seconds: 60),
+  });
   final Future<FunctionResponse> Function(String, Map<String, dynamic>)? invoke;
+  // Si la red se queda colgada, la pantalla no debe quedar "Consultando…" para siempre.
+  final Duration limiteEspera;
   @override
   State<PreguntasPage> createState() => _PreguntasPageState();
 }
@@ -64,6 +72,7 @@ class _PreguntasPageState extends State<PreguntasPage>
           '(normalmente Google), que puede procesarla en sus servidores.\n\n'
           'Jalisco Cómo Vamos no recibe ni guarda tu audio. Si pulsas "Enviar pregunta", '
           'el texto llega a nuestro servidor y a Gemini, de Google, para buscar la respuesta. '
+          'En el nivel gratuito de Gemini, Google puede usar ese texto para mejorar sus productos. '
           'No incluyas datos personales.\n\n'
           'Si no quieres usar el micrófono, puedes escribir tu pregunta.',
         ),
@@ -162,16 +171,17 @@ class _PreguntasPageState extends State<PreguntasPage>
         'question': pregunta,
         'case_id': const Uuid().v4(),
       };
-      final FunctionResponse result;
+      final Future<FunctionResponse> llamada;
       if (widget.invoke != null) {
-        result = await widget.invoke!('ask', body);
+        llamada = widget.invoke!('ask', body);
       } else {
         final client = Supabase.instance.client;
         if (client.auth.currentSession == null) {
           throw FunctionException(status: 401);
         }
-        result = await client.functions.invoke('ask', body: body);
+        llamada = client.functions.invoke('ask', body: body);
       }
+      final result = await llamada.timeout(widget.limiteEspera);
       if (result.status != 200) throw FunctionException(status: result.status);
       final data = result.data;
       if (data is! Map ||
@@ -199,11 +209,24 @@ class _PreguntasPageState extends State<PreguntasPage>
     } on FunctionException catch (e) {
       if (mounted) {
         setState(
-          () => _error = e.status == 401 || e.status == 403
-              ? 'Tu sesión necesita acceso autorizado a los agregados.'
+          () => _error = e.status == 401
+              ? 'Tu sesión expiró. Vuelve a iniciar sesión.'
+              : e.status == 403
+              ? 'Tu cuenta no tiene acceso autorizado a los agregados.'
+              : e.status == 429 &&
+                    e.details is Map &&
+                    (e.details as Map)['code'] == 'RATE_LIMITED'
+              ? 'Llegaste al límite de preguntas por ahora. Tu pregunta se conserva; intenta más tarde.'
               : e.status == 429
               ? 'La cuota de IA está agotada temporalmente. Tu pregunta se conserva; intenta más tarde.'
               : 'No se pudo consultar. Reintenta; si persiste, falta configurar el servicio.',
+        );
+      }
+    } on TimeoutException catch (_) {
+      if (mounted) {
+        setState(
+          () => _error =
+              'La consulta tardó demasiado. Tu pregunta se conserva; intenta de nuevo.',
         );
       }
     } on FormatException catch (_) {
@@ -260,7 +283,7 @@ class _PreguntasPageState extends State<PreguntasPage>
           ),
         ),
         const Text(
-          'Al pulsar el micrófono se escucha una frase. Revisa el texto antes de enviarlo. La app no guarda audio; el servicio de voz del dispositivo puede procesarlo en sus servidores. Al enviar, el texto llega a nuestro servidor y a Gemini, de Google. No incluyas datos personales.',
+          'Al pulsar el micrófono se escucha una frase. Revisa el texto antes de enviarlo. La app no guarda audio; el servicio de voz del dispositivo puede procesarlo en sus servidores. Al enviar, el texto llega a nuestro servidor y a Gemini, de Google, que en su nivel gratuito puede usarlo para mejorar sus productos. No incluyas datos personales.',
         ),
         Row(
           children: [

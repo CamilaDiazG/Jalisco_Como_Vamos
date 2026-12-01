@@ -43,12 +43,13 @@ test('malformed, wrong-population aggregates and duplicate IDs fail closed', asy
   await assert.rejects(loadCorpus(async (name, params) => name === 'jcv_dimension'
     ? { id: params.p_dimension, fuente: 'AMG', preguntas: [] } : [row, row]));
 });
-function fixture({ user = true, reader = true, permissionError = null, select, log = () => {}, aggregateError = false, env = () => 'test' } = {}) {
+function fixture({ user = true, reader = true, permissionError = null, allowed = true, usageError = null, select, log = () => {}, aggregateError = false, env = () => 'test' } = {}) {
   const calls = [];
   const client = { auth: { getUser: async () => ({ data: { user: user ? { id: 'reader' } : null } }) },
     rpc: async (name, params) => {
       calls.push(name);
       if (name === 'jcv_ask_authorized') return { data: reader, error: permissionError };
+      if (name === 'jcv_ask_consumir') return { data: allowed, error: usageError };
       if (name === 'jcv_catalogos') return { data: {} };
       if (aggregateError) return { error: { message: 'private data' } };
       return { data: name === 'jcv_resumen_bienestar' ? [row] : { id: params.p_dimension, fuente: 'AMG', preguntas: [] } };
@@ -69,6 +70,21 @@ test('missing/expired session and non-reader denied before retrieval/model', asy
     assert.equal((await f.handler(request())).status, status);
     assert.ok(!f.calls.includes('jcv_resumen_bienestar'));
   }
+});
+test('per-user limit answers 429 RATE_LIMITED before aggregates or Gemini', async () => {
+  const f = fixture({ allowed: false, select: () => { throw new Error('must not call'); } });
+  const response = await f.handler(request());
+  assert.equal(response.status, 429);
+  assert.equal((await response.json()).code, 'RATE_LIMITED');
+  assert.deepEqual(f.calls, ['jcv_ask_authorized', 'jcv_ask_consumir']);
+});
+test('limit check failure fails closed and non-readers never consume quota', async () => {
+  const failed = fixture({ usageError: { message: 'missing function' } });
+  assert.equal((await failed.handler(request())).status, 503);
+  assert.ok(!failed.calls.includes('jcv_resumen_bienestar'));
+  const outsider = fixture({ reader: false });
+  assert.equal((await outsider.handler(request())).status, 403);
+  assert.ok(!outsider.calls.includes('jcv_ask_consumir'));
 });
 test('request validation and backend retrieval independent of case ID', async () => {
   const f = fixture();
