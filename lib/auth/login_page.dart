@@ -217,6 +217,13 @@ class _LoginPageState extends State<LoginPage> {
                             const SizedBox(height: Espacio.xl),
                             _avisoError(),
                             FilledButton(
+                              // Mientras entra conserva el azul con "Entrando…".
+                              style: FilledButton.styleFrom(
+                                disabledBackgroundColor: Marca.azul.withValues(
+                                  alpha: 0.85,
+                                ),
+                                disabledForegroundColor: Colors.white,
+                              ),
                               onPressed: _ocupado ? null : _entrar,
                               child: AnimatedSwitcher(
                                 duration: Movimiento.corto,
