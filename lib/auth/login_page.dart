@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'mensajes_auth.dart';
+
 class LoginPage extends StatefulWidget {
   final String? aviso;
   const LoginPage({super.key, this.aviso});
@@ -49,14 +51,7 @@ class _LoginPageState extends State<LoginPage> {
       }
     } on AuthException catch (error) {
       if (!mounted) return;
-      final mensaje = error.message.toLowerCase();
-      setState(() {
-        _error = mensaje.contains('invalid login credentials')
-            ? 'El correo o la contraseña no coinciden.'
-            : mensaje.contains('email not confirmed')
-            ? 'La cuenta aún no está confirmada. Revisa el usuario de prueba en Supabase.'
-            : error.message;
-      });
+      setState(() => _error = mensajeAuth(error));
     } catch (_) {
       if (!mounted) return;
       setState(

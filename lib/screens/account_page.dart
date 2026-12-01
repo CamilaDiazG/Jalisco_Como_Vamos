@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../auth/mensajes_auth.dart';
 import 'preguntas_page.dart';
 
 class AccountPage extends StatefulWidget {
@@ -43,7 +44,7 @@ class _AccountPageState extends State<AccountPage> {
       await action();
       if (mounted) setState(() => _message = message);
     } on AuthException catch (error) {
-      if (mounted) setState(() => _error = error.message);
+      if (mounted) setState(() => _error = mensajeAuth(error));
     } catch (_) {
       if (mounted) {
         setState(() => _error = 'No se pudo completar la acción. Intenta de nuevo.');
