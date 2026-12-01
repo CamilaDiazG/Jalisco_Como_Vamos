@@ -133,7 +133,8 @@ class _ConsultaBackendPageState extends State<ConsultaBackendPage> {
           const SizedBox(height: 4),
           Text(explicacion),
           const SizedBox(height: 12),
-          Text('${indicador.nMuestra} cuestionarios · ${indicador.nValidas} respuestas válidas', style: const TextStyle(fontSize: 12)),
+          if (disponible)
+            Text('${indicador.nMuestra} cuestionarios · ${indicador.nValidas} respuestas válidas', style: const TextStyle(fontSize: 12)),
         ],
       ),
     );

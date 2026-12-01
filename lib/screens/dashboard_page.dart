@@ -281,7 +281,7 @@ class NotaDatos extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       '${indicadores.ponderado ? 'Resultados ponderados' : 'Respuestas de participantes'}'
-          ' · ${indicadores.nMuestra} cuestionarios.\n'
+          '${indicadores.conteosPublicables ? ' · ${indicadores.nMuestra} cuestionarios.' : ''}\n'
           'Porcentajes sobre el total, incluyendo NS/NC.'
           '${indicadores.tieneMuestraInsuficiente ? '\n—: muestra insuficiente para publicar este porcentaje.' : ''}',
       style: estilo(11, color: Marca.secundario),
@@ -877,7 +877,7 @@ class TarjetaIndicador extends StatelessWidget {
           const SizedBox(height: 4),
           Text(porcentaje(valor), style: estilo(28, peso: FontWeight.w700)),
           Text(
-            '$descripcion\n$nValidas respuestas válidas${valor == null ? '\nPorcentaje no disponible' : ''}',
+            '$descripcion\n${valor == null ? 'Porcentaje no disponible' : '$nValidas respuestas válidas'}',
             style: estilo(11, color: Marca.secundario),
           ),
         ],
@@ -946,7 +946,8 @@ class ComparacionContenido extends StatelessWidget {
                 const SizedBox(height: 18),
               ],
               Text(
-                'AMG: ${amg.nMuestra} cuestionarios · Tec: ${tec.nMuestra} cuestionarios',
+                'AMG: ${amg.conteosPublicables ? '${amg.nMuestra} cuestionarios' : 'conteo no publicable'} · '
+                'Tec: ${tec.conteosPublicables ? '${tec.nMuestra} cuestionarios' : 'conteo no publicable'}',
                 style: estilo(11, color: Marca.secundario),
               ),
               if (tec.nMuestra == 0 || amg.nMuestra == 0) ...[

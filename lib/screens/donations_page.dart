@@ -107,7 +107,7 @@ class _DonationsPageState extends State<DonationsPage> {
             const Text('Ayuda a que más personas conozcan los datos de Jalisco.', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: _blue)),
             const SizedBox(height: 16),
             _card([
-              const Text('Donativo único · MXN', style: TextStyle(fontWeight: FontWeight.bold, color: _blue)),
+              const Text('Donativo único · MXN · Solo modo de prueba', style: TextStyle(fontWeight: FontWeight.bold, color: _blue)),
               const SizedBox(height: 12),
               Wrap(spacing: 8, children: [100, 200, 500].map((value) => ChoiceChip(
                 label: Text('\$$value'),

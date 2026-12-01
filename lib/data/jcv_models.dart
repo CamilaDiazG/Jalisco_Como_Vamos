@@ -102,6 +102,7 @@ class Indicadores {
   List<double?> get valores => [satisfaccion, felicidad, saludMental];
   int get nMuestra => filas.first.nMuestra;
   bool get ponderado => filas.first.ponderado;
+  bool get conteosPublicables => filas.every((fila) => fila.tieneDato);
   bool get tieneMuestraInsuficiente =>
       filas.any((fila) => fila.estado == 'muestra_insuficiente');
 
