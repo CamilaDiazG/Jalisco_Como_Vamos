@@ -7,9 +7,10 @@ enum VistaDistribucion { barras, dona, puntos }
 class DistribucionChart extends StatelessWidget {
   final List<CategoriaDistribucion> categorias;
   final VistaDistribucion vista;
-  const DistribucionChart({super.key, required this.categorias, required this.vista});
+  final Color? color;
+  const DistribucionChart({super.key, required this.categorias, required this.vista, this.color});
 
-  Color _color(int index) => Colors.primaries[index % Colors.primaries.length];
+  Color _color(int index) => color ?? Colors.primaries[index % Colors.primaries.length];
 
   @override
   Widget build(BuildContext context) => Column(
@@ -25,7 +26,8 @@ class DistribucionChart extends StatelessWidget {
           Container(width: 10, height: 10, color: _color(i)),
           const SizedBox(width: 8),
           Expanded(child: Text(categorias[i].etiqueta)),
-          Text('${categorias[i].porcentaje!.toStringAsFixed(2)}%'),
+          const SizedBox(width: 12),
+          Flexible(child: Text('${categorias[i].porcentaje!.toStringAsFixed(2)}%', textAlign: TextAlign.end)),
         ]),
         if (vista == VistaDistribucion.barras)
           LinearProgressIndicator(value: categorias[i].porcentaje! / 100,

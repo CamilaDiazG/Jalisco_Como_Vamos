@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../data/ask_conversation.dart';
 import '../screens/dashboard_page.dart';
 import '../screens/preguntas_page.dart';
 import 'login_page.dart';
@@ -65,14 +66,27 @@ class _SesionPrivada extends StatefulWidget {
 
 class _SesionPrivadaState extends State<_SesionPrivada> {
   final _navigatorKey = GlobalKey<NavigatorState>();
+  // Enable only after the V2 endpoint has been deployed and verified separately.
+  final _conversation = AskConversation(
+    responseVersion: const bool.fromEnvironment('JCV_ASK_V2') ? 2 : 1,
+  );
 
   @override
-  Widget build(BuildContext context) => NavigatorPopHandler<Object?>(
+  void dispose() {
+    _conversation.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AskConversationScope(
+    conversation: _conversation,
+    child: NavigatorPopHandler<Object?>(
     onPopWithResult: (resultado) => _navigatorKey.currentState!.pop(resultado),
     child: Navigator(
       key: _navigatorKey,
       onGenerateRoute: (_) =>
           MaterialPageRoute<void>(builder: (_) => const DashboardPage()),
+    ),
     ),
   );
 }
