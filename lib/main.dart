@@ -1,13 +1,12 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'auth/auth_gate.dart';
 import 'data/https_only.dart';
 import 'data/secure_session_storage.dart';
-import 'screens/dashboard_page.dart';
+import 'ui/tema.dart';
 
 Future<void> main() async {
   HttpOverrides.global = HttpsOnlyOverrides();
@@ -31,44 +30,10 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final base = ThemeData(
-      useMaterial3: true,
-      scaffoldBackgroundColor: Marca.fondo,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: Marca.azul,
-        primary: Marca.azul,
-        secondary: Marca.rojo,
-        surface: Colors.white,
-      ),
-    );
-
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Jalisco Cómo Vamos',
-      theme: base.copyWith(
-        textTheme: GoogleFonts.robotoTextTheme(base.textTheme),
-        filledButtonTheme: FilledButtonThemeData(
-          style: FilledButton.styleFrom(
-            backgroundColor: Marca.azul,
-            foregroundColor: Colors.white,
-            minimumSize: const Size(0, 52),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-          ),
-        ),
-        outlinedButtonTheme: OutlinedButtonThemeData(
-          style: OutlinedButton.styleFrom(
-            foregroundColor: Marca.azul,
-            backgroundColor: Colors.white,
-            side: const BorderSide(color: Marca.borde),
-            minimumSize: const Size(0, 44),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-          ),
-        ),
-      ),
+      theme: temaJcv(),
       home: const AuthGate(),
     );
   }

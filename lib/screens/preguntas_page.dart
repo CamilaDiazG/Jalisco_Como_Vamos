@@ -5,6 +5,9 @@ import 'package:speech_to_text/speech_to_text.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
+import '../ui/componentes.dart';
+import '../ui/tema.dart';
+
 // Una instancia por aplicación; los callbacks se redirigen a la pantalla activa.
 class _Voz {
   static final speech = SpeechToText();
@@ -42,6 +45,7 @@ class _PreguntasPageState extends State<PreguntasPage>
   String? _respuesta;
   List<String> _fuentes = [];
   String? _error;
+  String? _preguntaEnviada;
 
   @override
   void initState() {
@@ -62,28 +66,31 @@ class _PreguntasPageState extends State<PreguntasPage>
 
   Future<bool> _aceptarAvisoVoz() async {
     if (_Voz.avisoAceptado) return true;
-    final acepto = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        title: const Text('Aviso de privacidad del micrófono'),
-        content: const Text(
-          'Tu voz la recibe y la convierte en texto el servicio de voz de tu teléfono '
-          '(normalmente Google), que puede procesarla en sus servidores.\n\n'
-          'Jalisco Cómo Vamos no recibe ni guarda tu audio. Si pulsas "Enviar pregunta", '
-          'el texto llega a nuestro servidor y a Gemini, de Google, para buscar la respuesta. '
-          'En el nivel gratuito de Gemini, Google puede usar ese texto para mejorar sus productos. '
-          'No incluyas datos personales.\n\n'
-          'Si no quieres usar el micrófono, puedes escribir tu pregunta.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Prefiero escribir'),
+    final acepto = await mostrarPanel<bool>(
+      context,
+      titulo: 'Antes de usar el micrófono',
+      cerrable: false,
+      contenido: (panelContext) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Tu voz la recibe y la convierte en texto el servicio de voz de tu teléfono '
+            '(normalmente Google), que puede procesarla en sus servidores.\n\n'
+            'Jalisco Cómo Vamos no recibe ni guarda tu audio. Si pulsas "Enviar pregunta", '
+            'el texto llega a nuestro servidor y a Gemini, de Google, para buscar la respuesta. '
+            'En el nivel gratuito de Gemini, Google puede usar ese texto para mejorar sus productos. '
+            'No incluyas datos personales.',
+            style: estilo(15, color: Marca.secundario),
           ),
+          const SizedBox(height: Espacio.xl),
           FilledButton(
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () => Navigator.pop(panelContext, true),
             child: const Text('Aceptar y usar micrófono'),
+          ),
+          const SizedBox(height: Espacio.s),
+          TextButton(
+            onPressed: () => Navigator.pop(panelContext, false),
+            child: const Text('Prefiero escribir'),
           ),
         ],
       ),
@@ -160,11 +167,13 @@ class _PreguntasPageState extends State<PreguntasPage>
       setState(() => _error = 'Escribe una pregunta de 1 a 500 caracteres.');
       return;
     }
+    FocusScope.of(context).unfocus();
     setState(() {
       _enviando = true;
       _error = null;
       _respuesta = null;
       _fuentes = [];
+      _preguntaEnviada = pregunta;
     });
     try {
       final body = <String, dynamic>{
@@ -225,8 +234,7 @@ class _PreguntasPageState extends State<PreguntasPage>
     } on TimeoutException catch (_) {
       if (mounted) {
         setState(
-          () => _error =
-              'La consulta tardó demasiado. Tu pregunta se conserva; intenta de nuevo.',
+          () => _error = 'La consulta tardó demasiado. Tu pregunta se conserva; intenta de nuevo.',
         );
       }
     } on FormatException catch (_) {
@@ -257,71 +265,517 @@ class _PreguntasPageState extends State<PreguntasPage>
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Pregúntale a los datos')),
-    body: ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        const Text(
-          'Consulta bienestar, felicidad, salud, educación, trabajo, seguridad, tiempo libre, hogar, comunidad o transporte. Ejemplo: ¿Cómo está la salud?',
-        ),
-        const SizedBox(height: 12),
-        const Text(
-          'Fuente: encuesta de juventudes 2026, total AMG. Esta consulta no admite Tec ni filtros por municipio, edad u otros subgrupos.',
-        ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _texto,
-          minLines: 2,
-          maxLines: 5,
-          maxLength: 500,
-          enabled: !_enviando && !_Voz.speech.isListening,
-          decoration: const InputDecoration(
-            labelText: 'Pregunta o transcripción editable',
-            border: OutlineInputBorder(),
+  // Comprobadas contra el servicio: estas preguntas sí encuentran fuentes.
+  static const _sugerencias = [
+    '¿Cómo está la satisfacción con la vida?',
+    '¿Cómo está la felicidad?',
+    '¿Cómo perciben su salud?',
+  ];
+
+  void _usarSugerencia(String texto) {
+    _texto.value = TextEditingValue(
+      text: texto,
+      selection: TextSelection.collapsed(offset: texto.length),
+    );
+    _enviar();
+  }
+
+  String _tituloError(String error) {
+    if (error.startsWith('Tu sesión')) return 'Sesión expirada';
+    if (error.startsWith('Tu cuenta')) return 'Cuenta sin acceso';
+    if (error.startsWith('Llegaste') || error.startsWith('La cuota')) {
+      return 'Límite alcanzado';
+    }
+    if (error.contains('micrófono') ||
+        error.contains('reconocer') ||
+        error.contains('Instala')) {
+      return 'Micrófono no disponible';
+    }
+    if (error.startsWith('Escribe')) return 'Revisa tu pregunta';
+    return 'No se pudo consultar';
+  }
+
+  Widget _vacio() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        '¿Qué quieres saber de las juventudes del AMG?',
+        style: estilo(24, peso: FontWeight.w800),
+      ),
+      const SizedBox(height: Espacio.s),
+      Text(
+        'Pregunta por bienestar, salud, educación y trabajo, seguridad, tiempo '
+        'libre, hogar, comunidad o transporte. Respondo con el total AMG 2026; '
+        'no admito Tec ni filtros por municipio, edad u otros subgrupos.',
+        style: estilo(15, color: Marca.secundario),
+      ),
+      const SizedBox(height: Espacio.xl),
+      Text('Prueba con', style: estilo(14, peso: FontWeight.w700)),
+      const SizedBox(height: Espacio.s),
+      for (final (i, sugerencia) in _sugerencias.indexed)
+        Aparecer(
+          orden: i,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: Espacio.s),
+            child: ActionChip(
+              avatar: const Icon(Icons.north_east, size: 18, color: Marca.azul),
+              label: Text(sugerencia),
+              onPressed: _enviando ? null : () => _usarSugerencia(sugerencia),
+            ),
           ),
         ),
-        const Text(
-          'Al pulsar el micrófono se escucha una frase. Revisa el texto antes de enviarlo. La app no guarda audio; el servicio de voz del dispositivo puede procesarlo en sus servidores. Al enviar, el texto llega a nuestro servidor y a Gemini, de Google, que en su nivel gratuito puede usarlo para mejorar sus productos. No incluyas datos personales.',
+    ],
+  );
+
+  Widget _burbujaPregunta(String pregunta) => Align(
+    alignment: Alignment.centerRight,
+    child: Aparecer(
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 300),
+        padding: const EdgeInsets.symmetric(
+          horizontal: Espacio.l,
+          vertical: Espacio.m,
         ),
-        Row(
+        decoration: BoxDecoration(
+          color: Marca.azul,
+          borderRadius: bordeRedondo,
+        ),
+        child: Text(pregunta, style: estilo(15, color: Colors.white)),
+      ),
+    ),
+  );
+
+  Widget _cargando() => Semantics(
+    label: 'Consultando los datos',
+    child: Container(
+      padding: const EdgeInsets.all(Espacio.l),
+      decoration: BoxDecoration(
+        color: Marca.superficie,
+        borderRadius: bordeRedondo,
+      ),
+      child: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Esqueleto(ancho: 200, alto: 14),
+          SizedBox(height: Espacio.s),
+          Esqueleto(alto: 12),
+          SizedBox(height: Espacio.s),
+          Esqueleto(ancho: 140, alto: 12),
+        ],
+      ),
+    ),
+  );
+
+  Widget _respuestaVista(String respuesta) {
+    final partes = _partesRespuesta(respuesta);
+    final abstencion = _fuentes.isEmpty;
+    return Aparecer(
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(Espacio.l),
+        decoration: BoxDecoration(
+          color: abstencion ? Marca.amarilloClaro : Marca.superficie,
+          borderRadius: bordeRedondo,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            IconButton(
-              onPressed: _enviando || _iniciando ? null : _escuchar,
-              tooltip: _Voz.speech.isListening
-                  ? 'Detener escucha'
-                  : 'Escuchar una frase',
-              icon: Icon(_Voz.speech.isListening ? Icons.stop : Icons.mic),
-            ),
-            Expanded(
-              child: FilledButton(
-                onPressed: _enviando || _iniciando || _Voz.speech.isListening
-                    ? null
-                    : _enviar,
-                child: Text(_enviando ? 'Consultando…' : 'Enviar pregunta'),
+            if (abstencion) ...[
+              Text(
+                'No hay datos suficientes para responder esto',
+                style: estilo(15, peso: FontWeight.w700),
               ),
+              const SizedBox(height: Espacio.xs),
+            ] else ...[
+              Text(
+                'Total AMG 2026 · porcentajes ponderados',
+                style: estilo(
+                  12,
+                  peso: FontWeight.w600,
+                  color: Marca.secundario,
+                ),
+              ),
+              const SizedBox(height: Espacio.s),
+            ],
+            for (final (i, parte) in partes.indexed) ...[
+              if (i > 0) const SizedBox(height: Espacio.m),
+              _ParrafoRespuesta(texto: parte),
+            ],
+            const SizedBox(height: Espacio.l),
+            Text('Fuentes citadas', style: estilo(14, peso: FontWeight.w700)),
+            const SizedBox(height: Espacio.s),
+            if (_fuentes.isEmpty)
+              Text(
+                'Sin fuentes citadas para esta respuesta.',
+                style: estilo(14, color: Marca.secundario),
+              ),
+            for (final (i, fuente) in _fuentes.indexed)
+              _FuenteCitada(numero: i + 1, id: fuente, respuesta: respuesta),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final escuchando = _Voz.speech.isListening;
+    final pregunta = _preguntaEnviada;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Pregúntale a los datos')),
+      body: Column(
+        children: [
+          if (_enviando)
+            const LinearProgressIndicator(
+              minHeight: 2,
+              semanticsLabel: 'Consultando los datos',
+            ),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.all(Espacio.xl),
+              children: [
+                if (pregunta == null)
+                  _vacio()
+                else ...[
+                  _burbujaPregunta(pregunta),
+                  const SizedBox(height: Espacio.l),
+                  if (_enviando) _cargando(),
+                  if (_respuesta != null) _respuestaVista(_respuesta!),
+                ],
+                if (_error != null) ...[
+                  const SizedBox(height: Espacio.l),
+                  AvisoEnLinea(
+                    titulo: _tituloError(_error!),
+                    mensaje: _error,
+                    icono: Icons.error_outline,
+                  ),
+                ],
+              ],
+            ),
+          ),
+          _Compositor(
+            texto: _texto,
+            enviando: _enviando,
+            iniciando: _iniciando,
+            escuchando: escuchando,
+            alEscuchar: _escuchar,
+            alEnviar: _enviar,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+const _prefijoContexto =
+    'Encuesta de juventudes 2026. AMG; todos los municipios y edades disponibles; porcentajes ponderados. ';
+
+/// La respuesta llega como párrafos "extracto [id]". Se muestra sin el
+/// contexto repetido ni los identificadores, que van en "Fuentes citadas".
+List<String> _partesRespuesta(String respuesta) => respuesta
+    .split('\n\n')
+    .map(
+      (p) => p
+          .replaceFirst(RegExp(r'\s*\[[^\]]+\]\s*$'), '')
+          .replaceFirst(_prefijoContexto, '')
+          .trim(),
+    )
+    .where((p) => p.isNotEmpty)
+    .toList();
+
+const _titulosBienestar = {
+  'satisfaccion_vida': 'Satisfacción con la vida',
+  'felicidad': 'Felicidad',
+  'salud_mental': 'Salud mental',
+};
+
+/// Un extracto como "Título. Etiqueta: 12.5%. ... n válido=1; n muestra=2."
+/// se muestra con el título, una barra por porcentaje y el tamaño de muestra.
+class _ParrafoRespuesta extends StatelessWidget {
+  final String texto;
+  const _ParrafoRespuesta({required this.texto});
+
+  @override
+  Widget build(BuildContext context) {
+    final corte = texto.indexOf('. ');
+    if (corte < 0) return SelectableText(texto, style: estilo(15));
+    final titulo = texto.substring(0, corte);
+    var resto = texto.substring(corte + 2);
+    final datos = RegExp(r'([^.:]+?): (\d+(?:\.\d+)?)%\.\s*')
+        .allMatches(resto)
+        .map((m) => (m.group(1)!.trim(), double.parse(m.group(2)!)))
+        .toList();
+    resto = resto
+        .replaceAll(RegExp(r'([^.:]+?): (\d+(?:\.\d+)?)%\.\s*'), '')
+        .replaceAllMapped(
+          RegExp(r'n válido=(\d+); n muestra=(\d+)\.'),
+          (m) => '${m[1]} respuestas válidas de ${m[2]} cuestionarios.',
+        )
+        .replaceAll('..', '.')
+        .trim();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          _titulosBienestar[titulo] ?? titulo,
+          style: estilo(16, peso: FontWeight.w700),
+        ),
+        const SizedBox(height: Espacio.s),
+        for (final (etiqueta, valor) in datos)
+          Padding(
+            padding: const EdgeInsets.only(bottom: Espacio.s),
+            child: Semantics(
+              label: '$etiqueta: $valor por ciento',
+              child: ExcludeSemantics(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(child: Text(etiqueta, style: estilo(14))),
+                        Text(
+                          '${valor.toStringAsFixed(2)}%',
+                          style: estilo(14, peso: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: Espacio.xs),
+                    BarraAnimada(valor: valor, color: Marca.azul, alto: 6),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        if (resto.isNotEmpty)
+          Text(resto, style: estilo(13, color: Marca.secundario)),
+      ],
+    );
+  }
+}
+
+const _nombresDimension = {
+  'bienestar': 'Bienestar subjetivo',
+  'educacion_trabajo': 'Educación y trabajo',
+  'salud': 'Salud',
+  'seguridad': 'Seguridad',
+  'tiempo_libre': 'Tiempo libre',
+  'hogar_familia': 'Hogar y familia',
+  'comunidad': 'Comunidad',
+  'transporte': 'Transporte',
+};
+
+class _FuenteCitada extends StatefulWidget {
+  final int numero;
+  final String id;
+  final String respuesta;
+
+  const _FuenteCitada({
+    required this.numero,
+    required this.id,
+    required this.respuesta,
+  });
+
+  @override
+  State<_FuenteCitada> createState() => _FuenteCitadaState();
+}
+
+class _FuenteCitadaState extends State<_FuenteCitada> {
+  bool _abierta = false;
+
+  String get _nombre {
+    final partes = widget.id.split(':').map(Uri.decodeComponent).toList();
+    if (partes.length < 8 || partes.first != 'jcv') return widget.id;
+    final dimension = _nombresDimension[partes[6]] ?? partes[6];
+    final parrafo = widget.respuesta
+        .split('\n\n')
+        .firstWhere((p) => p.contains('[${widget.id}]'), orElse: () => '');
+    final titulo = RegExp(r'ponderados\. (.+?)\. ')
+        .firstMatch(parrafo)
+        ?.group(1);
+    return titulo == null
+        ? dimension
+        : '$dimension · ${_titulosBienestar[titulo] ?? titulo}';
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: Espacio.s),
+    child: Material(
+      color: Colors.white,
+      borderRadius: bordeRedondo,
+      child: InkWell(
+        borderRadius: bordeRedondo,
+        onTap: () => setState(() => _abierta = !_abierta),
+        child: Padding(
+          padding: const EdgeInsets.all(Espacio.m),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  CircleAvatar(
+                    radius: 12,
+                    backgroundColor: Marca.azulClaro,
+                    child: Text(
+                      '${widget.numero}',
+                      style: estilo(
+                        12,
+                        peso: FontWeight.w700,
+                        color: Marca.azul,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: Espacio.m),
+                  Expanded(
+                    child: Text(
+                      _nombre,
+                      style: estilo(14, peso: FontWeight.w600),
+                    ),
+                  ),
+                  AnimatedRotation(
+                    turns: _abierta ? 0.5 : 0,
+                    duration: Movimiento.corto,
+                    child: const Icon(
+                      Icons.expand_more,
+                      color: Marca.secundario,
+                    ),
+                  ),
+                ],
+              ),
+              AnimatedSize(
+                duration: Movimiento.corto,
+                curve: Movimiento.entrada,
+                alignment: Alignment.topLeft,
+                child: _abierta
+                    ? Padding(
+                        padding: const EdgeInsets.only(top: Espacio.s),
+                        child: SelectableText(
+                          'Identificador de la fuente: ${widget.id}',
+                          style: estilo(12, color: Marca.secundario),
+                        ),
+                      )
+                    : const SizedBox(width: double.infinity),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _Compositor extends StatelessWidget {
+  final TextEditingController texto;
+  final bool enviando;
+  final bool iniciando;
+  final bool escuchando;
+  final VoidCallback alEscuchar;
+  final VoidCallback alEnviar;
+
+  const _Compositor({
+    required this.texto,
+    required this.enviando,
+    required this.iniciando,
+    required this.escuchando,
+    required this.alEscuchar,
+    required this.alEnviar,
+  });
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.white,
+    elevation: 6,
+    shadowColor: Marca.tinta.withValues(alpha: 0.25),
+    child: SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          Espacio.l,
+          Espacio.m,
+          Espacio.l,
+          Espacio.m,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Al enviar, el texto llega a nuestro servidor y a Gemini, de Google, '
+              'que en su nivel gratuito puede usarlo para mejorar sus productos. '
+              'No incluyas datos personales.',
+              style: estilo(12, color: Marca.secundario),
+            ),
+            const SizedBox(height: Espacio.s),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: texto,
+                    minLines: 1,
+                    maxLines: 4,
+                    maxLength: 500,
+                    enabled: !enviando && !escuchando,
+                    textInputAction: TextInputAction.send,
+                    onSubmitted: (_) => alEnviar(),
+                    style: estilo(16),
+                    decoration: InputDecoration(
+                      hintText: escuchando
+                          ? 'Escuchando…'
+                          : 'Escribe tu pregunta',
+                      counterText: '',
+                      fillColor: Marca.superficie,
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: bordeRedondo,
+                        borderSide: BorderSide.none,
+                      ),
+                      disabledBorder: OutlineInputBorder(
+                        borderRadius: bordeRedondo,
+                        borderSide: BorderSide.none,
+                      ),
+                      suffixIcon: IconButton(
+                        onPressed: enviando || iniciando ? null : alEscuchar,
+                        tooltip: escuchando
+                            ? 'Detener escucha'
+                            : 'Escuchar una frase',
+                        color: escuchando ? Marca.rojo : Marca.azul,
+                        icon: Icon(escuchando ? Icons.stop : Icons.mic),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: Espacio.s),
+                SizedBox(
+                  width: 52,
+                  height: 52,
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(52, 52),
+                    ),
+                    onPressed: enviando || iniciando || escuchando
+                        ? null
+                        : alEnviar,
+                    child: Tooltip(
+                      message: 'Enviar pregunta',
+                      child: enviando
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.arrow_upward),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
-        if (_Voz.speech.isListening) const Text('Escuchando…'),
-        if (_enviando)
-          const LinearProgressIndicator(
-            semanticsLabel: 'Consultando los datos',
-          ),
-        if (_error != null) Text(_error!, semanticsLabel: _error),
-        if (_respuesta != null) SelectableText(_respuesta!),
-        if (_respuesta != null) ...[
-          const SizedBox(height: 16),
-          const Text(
-            'Fuentes citadas',
-            style: TextStyle(fontWeight: FontWeight.bold),
-          ),
-          if (_fuentes.isEmpty)
-            const Text('Sin fuentes citadas para esta respuesta.'),
-          for (final fuente in _fuentes) SelectableText(fuente),
-        ],
-      ],
+      ),
     ),
   );
 }

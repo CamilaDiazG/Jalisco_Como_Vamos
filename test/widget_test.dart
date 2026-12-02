@@ -8,7 +8,7 @@ import 'package:jalisco_como_vamos/screens/preguntas_page.dart';
 void main() {
   Future<void> send(WidgetTester tester) async {
     await tester.enterText(find.byType(TextField), '  ¿Cómo está la salud?  ');
-    await tester.tap(find.text('Enviar pregunta'));
+    await tester.tap(find.byTooltip('Enviar pregunta'));
     await tester.pump();
   }
 
