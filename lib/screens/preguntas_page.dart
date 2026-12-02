@@ -5,6 +5,7 @@ import 'package:speech_to_text/speech_to_text.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
+import '../auth/login_page.dart';
 import '../ui/componentes.dart';
 import '../ui/tema.dart';
 
@@ -46,6 +47,19 @@ class _PreguntasPageState extends State<PreguntasPage>
   List<String> _fuentes = [];
   String? _error;
   String? _preguntaEnviada;
+
+  bool get _requiereSesion =>
+      widget.invoke == null &&
+      Supabase.instance.client.auth.currentSession == null;
+
+  Future<void> _abrirLogin() async {
+    await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute<bool>(builder: (_) => const LoginPage()));
+    if (mounted) {
+      setState(() => _error = null);
+    }
+  }
 
   @override
   void initState() {
@@ -162,6 +176,10 @@ class _PreguntasPageState extends State<PreguntasPage>
 
   Future<void> _enviar() async {
     if (_enviando || _iniciando || _Voz.speech.isListening) return;
+    if (_requiereSesion) {
+      await _abrirLogin();
+      return;
+    }
     final pregunta = _texto.text.trim();
     if (pregunta.isEmpty || pregunta.length > 500) {
       setState(() => _error = 'Escribe una pregunta de 1 a 500 caracteres.');
@@ -309,6 +327,21 @@ class _PreguntasPageState extends State<PreguntasPage>
         'no admito Tec ni filtros por municipio, edad u otros subgrupos.',
         style: estilo(15, color: Marca.secundario),
       ),
+      if (_requiereSesion) ...[
+        const SizedBox(height: Espacio.l),
+        const AvisoEnLinea(
+          tipo: TipoAviso.info,
+          titulo: 'Inicia sesión para consultar con IA',
+          mensaje:
+              'Ver y comparar los datos es libre. Para hacer preguntas con IA, inicia sesión con tu cuenta.',
+        ),
+        const SizedBox(height: Espacio.m),
+        FilledButton.icon(
+          onPressed: _abrirLogin,
+          icon: const Icon(Icons.login),
+          label: const Text('Iniciar sesión'),
+        ),
+      ],
       const SizedBox(height: Espacio.xl),
       Text('Prueba con', style: estilo(14, peso: FontWeight.w700)),
       const SizedBox(height: Espacio.s),

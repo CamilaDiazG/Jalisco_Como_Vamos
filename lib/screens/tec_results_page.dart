@@ -151,8 +151,8 @@ class _TecResultsPageState extends State<TecResultsPage> {
             if (snapshot.hasError) {
               return _card(
                 'Resultados no disponibles',
-                'Necesitas acceso de lector y las funciones Tec instaladas. '
-                    'Revisa la conexión y vuelve a intentarlo.',
+                'No se pudieron cargar los resultados. '
+                    'Revisa tu conexión y vuelve a intentarlo.',
               );
             }
             final data = snapshot.data!;
@@ -209,7 +209,7 @@ class _TecResultsPageState extends State<TecResultsPage> {
           _card(
             data.tecUnavailable ? 'Tec no disponible' : 'Tec todavía sin resultados',
             data.tecUnavailable
-                ? 'No se pudo consultar la función Tec o la cuenta no tiene permiso. Los datos AMG se muestran por separado.'
+                ? 'No se pudo consultar el servicio Tec en este momento. Los datos AMG se muestran por separado.'
                 : 'Aún no se publican resultados de la encuesta Tec. '
                 'Puedes explorar abajo las preguntas equivalentes de AMG.',
           ),

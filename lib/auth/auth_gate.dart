@@ -3,9 +3,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../screens/dashboard_page.dart';
 import '../screens/preguntas_page.dart';
-import 'login_page.dart';
 
-/// Cambia de pantalla al entrar o salir; no deja rutas privadas detrás del login.
+/// Mantiene la navegación principal abierta para consultar y comparar datos
+/// sin exigir inicio de sesión. Al cerrar sesión o cambiar de cuenta reinicia
+/// el Navigator para no dejar rutas privadas detrás.
 class AuthGate extends StatefulWidget {
   const AuthGate({super.key});
 
@@ -16,10 +17,12 @@ class AuthGate extends StatefulWidget {
 class _AuthGateState extends State<AuthGate> {
   late final Stream<AuthState> _authChanges;
   String? _usuarioActual;
+  int _navegadorVersion = 0;
 
   @override
   void initState() {
     super.initState();
+    _usuarioActual = Supabase.instance.client.auth.currentSession?.user.id;
     _authChanges = Supabase.instance.client.auth.onAuthStateChange;
   }
 
@@ -28,42 +31,37 @@ class _AuthGateState extends State<AuthGate> {
     return StreamBuilder<AuthState>(
       stream: _authChanges,
       builder: (context, snapshot) {
-        // StreamBuilder también atiende los errores del stream de autenticación.
-        if (snapshot.hasError) {
-          return const LoginPage(
-            aviso: 'No se pudo recuperar la sesión. Revisa tu conexión e intenta entrar.',
-          );
-        }
         final session = snapshot.hasData
             ? snapshot.data!.session
             : Supabase.instance.client.auth.currentSession;
 
-        // Si sale la persona o entra otra, el aviso del micrófono se vuelve a
-        // mostrar: aceptarlo es personal y no pasa a la siguiente cuenta.
-        if (session?.user.id != _usuarioActual) {
-          _usuarioActual = session?.user.id;
+        // Si cambia la cuenta o se cierra sesión, reinicia el aviso de voz.
+        // Si había una sesión activa y se cerró o cambió a otra persona, se
+        // descarta el Navigator completo para no dejar rutas privadas abiertas.
+        final nuevoUsuario = session?.user.id;
+        if (nuevoUsuario != _usuarioActual) {
+          final usuarioAnterior = _usuarioActual;
+          _usuarioActual = nuevoUsuario;
           reiniciarAvisoVoz();
+          if (usuarioAnterior != null) {
+            _navegadorVersion++;
+          }
         }
 
-        if (session == null) return const LoginPage();
-
-        // Cambiar de cuenta crea un estado nuevo y descarta los resultados previos.
-        // Las rutas privadas (incluidos filtros y diálogos) pertenecen a la sesión.
-        // Al salir o cambiar de cuenta se descarta este Navigator completo.
-        return _SesionPrivada(key: ValueKey(session.user.id));
+        return _NavegacionPrincipal(key: ValueKey(_navegadorVersion));
       },
     );
   }
 }
 
-class _SesionPrivada extends StatefulWidget {
-  const _SesionPrivada({super.key});
+class _NavegacionPrincipal extends StatefulWidget {
+  const _NavegacionPrincipal({super.key});
 
   @override
-  State<_SesionPrivada> createState() => _SesionPrivadaState();
+  State<_NavegacionPrincipal> createState() => _NavegacionPrincipalState();
 }
 
-class _SesionPrivadaState extends State<_SesionPrivada> {
+class _NavegacionPrincipalState extends State<_NavegacionPrincipal> {
   final _navigatorKey = GlobalKey<NavigatorState>();
 
   @override

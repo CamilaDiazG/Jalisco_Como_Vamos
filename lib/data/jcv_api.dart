@@ -5,19 +5,12 @@ import 'dimension_models.dart';
 export 'dimension_models.dart';
 export 'jcv_models.dart';
 
-/// Solo lectura de agregados. Requiere una sesión de usuario autorizada.
+/// Solo lectura de agregados públicos (AMG y Tec) con supresión n >= 30.
 class JcvApi {
   final SupabaseClient client;
   JcvApi(this.client);
 
-  void _exigirSesion() {
-    if (client.auth.currentSession == null) {
-      throw StateError('Inicia sesión antes de consultar los resultados.');
-    }
-  }
-
   Future<Map<String, dynamic>> catalogos() async {
-    _exigirSesion();
     final data = await client.rpc('jcv_catalogos');
     return Map<String, dynamic>.from(data as Map);
   }
@@ -27,7 +20,6 @@ class JcvApi {
     int? municipio,
     int? grupoEdad,
   }) async {
-    _exigirSesion();
     final data = fuente == 'TEC'
         ? await client.rpc(
             'jcv_tec_resumen',
@@ -54,7 +46,6 @@ class JcvApi {
     int? municipio,
     int? grupoEdad,
   }) async {
-    _exigirSesion();
     final data = fuente == 'TEC'
         ? await client.rpc(
             'jcv_tec_dimension',

@@ -4,6 +4,7 @@ import 'package:flutter_stripe/flutter_stripe.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
+import '../auth/login_page.dart';
 import '../data/donations_api.dart';
 import '../ui/componentes.dart';
 import '../ui/tema.dart';
@@ -30,13 +31,33 @@ class _DonationsPageState extends State<DonationsPage> {
   bool _receipt = false;
   bool _busy = false;
   String? _notice;
-  late Future<List<DonationRecord>> _history = _api.history();
+  late Future<List<DonationRecord>> _history;
+
+  bool get _requiereSesion =>
+      widget.api == null && Supabase.instance.client.auth.currentSession == null;
 
   @override
   void initState() {
     super.initState();
-    if (_stripeKey.isEmpty) {
+    _history = _requiereSesion ? Future.value(const []) : _api.history();
+    if (!_requiereSesion && _stripeKey.isEmpty) {
       _loadStripeKey();
+    }
+  }
+
+  Future<void> _abrirLogin() async {
+    final entro = await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute<bool>(builder: (_) => const LoginPage()));
+    if (!mounted) return;
+    if (entro == true || !_requiereSesion) {
+      setState(() {
+        _notice = null;
+        _history = _api.history();
+      });
+      if (_stripeKey.isEmpty) {
+        _loadStripeKey();
+      }
     }
   }
 
@@ -57,7 +78,9 @@ class _DonationsPageState extends State<DonationsPage> {
     super.dispose();
   }
 
-  void _refresh() => setState(() => _history = _api.history());
+  void _refresh() => setState(
+    () => _history = _requiereSesion ? Future.value(const []) : _api.history(),
+  );
 
   Future<void> _donate() async {
     if (_busy) return;
@@ -200,7 +223,9 @@ class _DonationsPageState extends State<DonationsPage> {
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: Espacio.m),
           child: Text(
-            'Todavía no hay donativos en esta cuenta.',
+            _requiereSesion
+                ? 'Inicia sesión para consultar tus donativos.'
+                : 'Todavía no hay donativos en esta cuenta.',
             style: estilo(15, color: Marca.secundario),
           ),
         );
@@ -263,7 +288,11 @@ class _DonationsPageState extends State<DonationsPage> {
                 tipo: TipoAviso.info,
                 icono: Icons.science_outlined,
                 titulo: 'Modo de prueba: no se realiza ningún cobro real',
-                mensaje: pruebaLista ? null : 'Pagos en modo de prueba pendientes de configurar; no se realizará ningún cobro.',
+                mensaje: _requiereSesion
+                    ? 'Inicia sesión para realizar un donativo de prueba y ver tu historial.'
+                    : pruebaLista
+                    ? null
+                    : 'Pagos en modo de prueba pendientes de configurar; no se realizará ningún cobro.',
               ),
               const SizedBox(height: Espacio.xl),
               Center(child: _montoGrande()),
@@ -323,7 +352,11 @@ class _DonationsPageState extends State<DonationsPage> {
               ],
               const SizedBox(height: Espacio.l),
               FilledButton(
-                onPressed: _busy ? null : _donate,
+                onPressed: _busy
+                    ? null
+                    : _requiereSesion
+                    ? _abrirLogin
+                    : _donate,
                 child: _busy
                     ? const Row(
                         mainAxisSize: MainAxisSize.min,
@@ -340,7 +373,11 @@ class _DonationsPageState extends State<DonationsPage> {
                           Text('Procesando…'),
                         ],
                       )
-                    : const Text('Continuar al pago'),
+                    : Text(
+                        _requiereSesion
+                            ? 'Iniciar sesión para donar'
+                            : 'Continuar al pago',
+                      ),
               ),
               const SizedBox(height: Espacio.m),
               Row(
