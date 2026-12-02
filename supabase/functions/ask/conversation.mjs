@@ -34,7 +34,7 @@ export function socialResponse(question) {
   let followups = [];
   if (/^(hola|buenos dias|buenas tardes|buenas noches|buenas|hey)( como estas| que tal)?$/.test(q) ||
       ['como estas', 'que tal'].includes(q)) {
-    answer = 'Hola. Puedo ayudarte a explorar los resultados de la Encuesta de Juventudes 2026 del total AMG. ¿Qué tema te interesa?';
+    answer = 'Hola. Puedo ayudarte a explorar los resultados de la Encuesta de Juventudes 2026 (AMG y Comunidad Tec cuando haya datos disponibles). ¿Qué tema te interesa?';
     followups = ['¿Cómo está la felicidad?', '¿Qué datos hay de salud?'];
   } else if (/^(muchas |muchisimas |mil )?gracias( por tu ayuda| por la ayuda| de nuevo)?$/.test(q)) {
     answer = 'Con gusto. Si quieres, podemos explorar otro tema de la encuesta.';
@@ -43,9 +43,9 @@ export function socialResponse(question) {
   } else if (['que puedes hacer', 'que sabes hacer', 'en que me puedes ayudar',
       'como me puedes ayudar', 'que datos puedo consultar', 'que datos tienes',
       'cuales son tus capacidades', 'ayuda', 'quien eres', 'que eres'].includes(q)) {
-    answer = 'Puedo consultar resultados de la Encuesta de Juventudes 2026 del total AMG, '
+    answer = 'Puedo consultar resultados de la Encuesta de Juventudes 2026 del total AMG (ponderado) y Comunidad Tec (muestra voluntaria sin ponderar cuando existan respuestas publicables), '
       + 'mostrar sus fuentes y presentar los datos disponibles en gráficas o tablas. '
-      + 'No incluye Tec, subgrupos ni comparaciones municipales o entre periodos.';
+      + 'No admite subgrupos ni comparaciones municipales o entre periodos.';
     followups = ['¿Cómo está la felicidad?', '¿Qué datos hay de salud?'];
   }
   return answer ? emptyResponse('conversation', { answer, followups }) : null;
@@ -83,7 +83,7 @@ export function planConversation(body, corpus, catalog) {
   }
   const resolved = resolve(body.question, turns.length - 1);
   if (resolved.unsupported) return { response: emptyResponse('unsupported', {
-    answer: 'Esta consulta admite únicamente el total AMG de la Encuesta de Juventudes 2026. '
+    answer: 'Esta consulta admite únicamente el total AMG o Comunidad Tec de la Encuesta de Juventudes 2026. '
       + 'No puedo sustituir un municipio, subgrupo o periodo por ese total, ni establecer causas.',
     followups: ['¿Qué datos hay de salud?', '¿Cómo está la felicidad?'],
   }) };
@@ -140,10 +140,10 @@ export function renderConversation(selection, plan) {
     `Para usar «${source.title}» al definir acciones, revisa su denominador y complementa el resultado con evidencia adicional de la comunidad antes de decidir una intervención. Este agregado no demuestra qué acción sería eficaz.`) : [];
   return {
     answer: plan.interpret
-      ? 'Estos resultados describen las respuestas publicables del total AMG. Los porcentajes son ponderados; no demuestran causas ni permiten comparar subgrupos.'
+      ? 'Estos resultados describen las respuestas publicables de la encuesta. Los porcentajes no demuestran causas ni permiten comparar subgrupos.'
       : plan.recommend
         ? 'Estos resultados pueden orientar preguntas y prioridades de investigación. Las propuestas siguientes no son efectos causales demostrados.'
-        : 'Estos son los resultados disponibles para el total AMG de la Encuesta de Juventudes 2026.',
+        : 'Estos son los resultados disponibles de la Encuesta de Juventudes 2026.',
     citations: selection.citations,
     retrieved_source_ids: plan.retrieved.map(s => s.id),
     response_version: 2, kind: 'statistical',

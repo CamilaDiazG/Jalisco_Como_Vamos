@@ -40,7 +40,9 @@ class _AskEvidenceState extends State<AskEvidence> {
         ),
         const SizedBox(height: Espacio.xs),
         Text(
-          'Juventudes 2026 · Total AMG · Porcentajes ponderados',
+          source.population == 'TEC'
+              ? 'Juventudes 2026 · Comunidad Tec · Sin ponderar'
+              : 'Juventudes 2026 · Total AMG · Porcentajes ponderados',
           style: estilo(13, color: Marca.secundario),
         ),
         const SizedBox(height: Espacio.m),
@@ -171,8 +173,14 @@ Future<void> showAskSources(
         Text('Encuesta de Juventudes 2026', style: estilo(16, peso: FontWeight.w700)),
         const SizedBox(height: Espacio.s),
         Text(
-          'Total AMG · Sin desagregación municipal o por edad. '
-          'No incluye Tec ni comparaciones entre periodos.',
+          sources.isNotEmpty && sources.every((s) => s.population == 'TEC')
+              ? 'Comunidad Tec · Muestra voluntaria sin ponderar. '
+                'No incluye comparaciones entre periodos.'
+              : sources.any((s) => s.population == 'TEC')
+                  ? 'Total AMG (ponderado) y Comunidad Tec (sin ponderar). '
+                    'Sin desagregación municipal ni comparaciones entre periodos.'
+                  : 'Total AMG · Sin desagregación municipal o por edad. '
+                    'No incluye comparaciones entre periodos.',
           style: estilo(14, color: Marca.secundario).copyWith(height: 1.5),
         ),
         for (final source in sources) ...[
@@ -186,7 +194,7 @@ Future<void> showAskSources(
           const SizedBox(height: Espacio.m),
           Text(
             'Respuestas válidas: ${source.nValid}\nMuestra: ${source.nSample}\n'
-            'Porcentajes ponderados'
+            '${source.weighted ? 'Porcentajes ponderados' : 'Porcentajes sin ponderar'}'
             '${source.minimum == null ? '' : '\nUmbral mínimo: ${source.minimum} respuestas válidas'}',
             style: estilo(14).copyWith(height: 1.6),
           ),

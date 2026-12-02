@@ -187,9 +187,10 @@ class _PreguntasPageState extends State<PreguntasPage> with WidgetsBindingObserv
   }
 
   Future<void> _showScope() => mostrarAviso(context, 'Qué datos puedes consultar',
-      'Encuesta de Juventudes 2026 · Total AMG\n\n'
-      'Esta consulta no incluye Tec ni filtros por municipio, edad u otros subgrupos. '
-      'Tampoco permite comparaciones entre periodos, correlaciones o conclusiones causales.\n\n'
+      'Encuesta de Juventudes 2026 · AMG y Comunidad Tec\n\n'
+      'AMG muestra el total metropolitano ponderado (sin filtros por municipio, edad u otros subgrupos). '
+      'Comunidad Tec muestra resultados de la muestra voluntaria sin ponderar cuando existan respuestas disponibles.\n\n'
+      'No permite comparaciones entre periodos, correlaciones o conclusiones causales. '
       'Si un resultado no está disponible o su muestra no es publicable, lo indicaremos.');
 
   Future<void> _voice() async {
@@ -365,7 +366,7 @@ class _PreguntasPageState extends State<PreguntasPage> with WidgetsBindingObserv
                   fit: BoxFit.contain,
                   semanticLabel: 'Jalisco Cómo Vamos, observatorio ciudadano')))),
             const SizedBox(height: 24),
-            Text('Juventudes 2026 · Total AMG', style: estilo(14, color: primary).copyWith(height: 1.5)),
+            Text('Juventudes 2026 · AMG y Comunidad Tec', style: estilo(14, color: primary).copyWith(height: 1.5)),
             const SizedBox(height: 28),
             Semantics(header: true, child: Text('Entiende tu entorno.\nPregunta a los datos.',
               style: estilo(28, peso: FontWeight.w800, color: primary).copyWith(height: 1.2))),

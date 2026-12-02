@@ -4,6 +4,7 @@ import 'ask_models.dart';
 /// Nombres legibles de las dimensiones de la encuesta.
 const _dimensionLabels = {
   'bienestar': 'Bienestar subjetivo',
+  'bienestar_subjetivo': 'Bienestar subjetivo',
   'educacion_trabajo': 'Educación y trabajo',
   'salud': 'Salud',
   'seguridad': 'Seguridad',
@@ -43,9 +44,12 @@ class LegacyAnswer {
   final List<AskSource> sources;
 }
 
-const _context =
+const _contextAmg =
     'Encuesta de juventudes 2026. AMG; todos los municipios y edades disponibles; '
     'porcentajes ponderados. ';
+const _contextTec =
+    'Encuesta de juventudes 2026. TEC; muestra voluntaria; '
+    'porcentajes sin ponderar. ';
 final _idTail = RegExp(r'\s*\[(jcv:[^\]\s]+)\]\s*$');
 final _paragraph = RegExp(
   r'^(.+?) n válido=(\d+); n muestra=(\d+)\.'
@@ -55,7 +59,7 @@ final _fact = RegExp(r'([^.:]+?): (\d+(?:\.\d+)?)%\.(?: |$)');
 
 /// Reordena la respuesta V1 sin inventar nada: solo se construye evidencia si
 /// cada párrafo cumple la plantilla del servicio, su id es una agregación AMG
-/// publicada y pertenece a las fuentes citadas y recuperadas.
+/// o TEC publicada y pertenece a las fuentes citadas y recuperadas.
 LegacyAnswer readLegacyAnswer(
   String answer,
   List<String> citations,
@@ -67,7 +71,11 @@ LegacyAnswer readLegacyAnswer(
       .where((p) => p.isNotEmpty)
       .toList();
   final cleaned = paragraphs
-      .map((p) => p.replaceFirst(_idTail, '').replaceFirst(_context, '').trim())
+      .map((p) => p
+          .replaceFirst(_idTail, '')
+          .replaceFirst(_contextAmg, '')
+          .replaceFirst(_contextTec, '')
+          .trim())
       .where((p) => p.isNotEmpty)
       .join('\n\n');
   final fallback = LegacyAnswer(text: cleaned.isEmpty ? answer : cleaned);
@@ -94,13 +102,15 @@ AskSource? _readParagraph(
   List<String> retrieved,
 ) {
   final idMatch = _idTail.firstMatch(paragraph);
-  if (idMatch == null || !paragraph.startsWith(_context)) return null;
+  if (idMatch == null) return null;
   final id = idMatch.group(1)!;
   if (!citations.contains(id) || !retrieved.contains(id)) return null;
   final ref = _readId(id);
   if (ref == null) return null;
+  final prefix = ref.population == 'TEC' ? _contextTec : _contextAmg;
+  if (!paragraph.startsWith(prefix)) return null;
 
-  final body = paragraph.substring(_context.length, idMatch.start).trim();
+  final body = paragraph.substring(prefix.length, idMatch.start).trim();
   final match = _paragraph.firstMatch(body);
   if (match == null) return null;
   final nValid = int.parse(match.group(2)!);
@@ -143,10 +153,11 @@ AskSource? _readParagraph(
     isIndicator: indicator, nValid: nValid, nSample: nSample,
     // El servicio V1 no informa el umbral: no se inventa.
     minimum: null, denominator: denominator, methodologyVersion: version,
+    population: ref.population, weighted: ref.population == 'AMG',
   );
 }
 
-({String dimension, String variable})? _readId(String id) {
+({String population, String dimension, String variable})? _readId(String id) {
   final parts = id.split(':');
   if (parts.length != 8) return null;
   final decoded = <String>[];
@@ -157,13 +168,23 @@ AskSource? _readParagraph(
       return null;
     }
   }
-  const fixed = ['jcv', 'juventudes2026', 'v1', 'AMG', 'municipio=all', 'edad=all'];
-  for (var i = 0; i < fixed.length; i++) {
-    if (decoded[i] != fixed[i]) return null;
+  if (decoded[0] != 'jcv' ||
+      decoded[1] != 'juventudes2026' ||
+      decoded[2] != 'v1' ||
+      (decoded[3] != 'AMG' && decoded[3] != 'TEC') ||
+      decoded[4] != 'municipio=all' ||
+      decoded[5] != 'edad=all') {
+    return null;
   }
+  final population = decoded[3];
   final dimension = decoded[6];
   final variable = decoded[7];
   if (!_dimensionLabels.containsKey(dimension) || variable.isEmpty) return null;
-  final canonical = [...fixed, dimension, variable].map(Uri.encodeComponent).join(':');
-  return canonical == id ? (dimension: dimension, variable: variable) : null;
+  final canonical = [
+    'jcv', 'juventudes2026', 'v1', population, 'municipio=all', 'edad=all',
+    dimension, variable,
+  ].map(Uri.encodeComponent).join(':');
+  return canonical == id
+      ? (population: population, dimension: dimension, variable: variable)
+      : null;
 }

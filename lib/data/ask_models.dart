@@ -11,6 +11,7 @@ class AskSource {
     required this.variable, required this.categories, required this.isIndicator,
     required this.nValid, required this.nSample, this.minimum,
     this.denominator, this.methodologyVersion,
+    this.population = 'AMG', this.weighted = true,
   });
   final String id;
   final String title;
@@ -24,6 +25,8 @@ class AskSource {
   final int? minimum;
   final String? denominator;
   final String? methodologyVersion;
+  final String population;
+  final bool weighted;
 
   factory AskSource.fromJson(Object? value) {
     final json = _object(value);
@@ -33,17 +36,24 @@ class AskSource {
     final id = _string(json['id']);
     final dimension = _string(json['dimension']);
     final variable = _string(json['variable']);
-    final expectedId = ['jcv', 'juventudes2026', 'v1', 'AMG',
+    final population = scope['population'];
+    if (population is! String || (population != 'AMG' && population != 'TEC')) {
+      throw const FormatException('Evidencia no publicable');
+    }
+    final expectedId = ['jcv', 'juventudes2026', 'v1', population,
       'municipio=all', 'edad=all', dimension, variable]
         .map(Uri.encodeComponent).join(':');
     final nValid = method['n_valid'];
     final nSample = method['n_sample'];
     final minimum = method['minimum_valid'];
+    final weighted = method['weighted'];
+    final expectedWeighted = population == 'AMG';
     if (id != expectedId || scope['survey'] != 'juventudes2026' ||
-        scope['population'] != 'AMG' || scope['year'] != 2026 ||
+        scope['year'] != 2026 ||
         !scope.containsKey('municipality') || scope['municipality'] != null ||
         !scope.containsKey('age_group') || scope['age_group'] != null ||
-        method['weighted'] != true || nValid is! int || nSample is! int ||
+        weighted is! bool || weighted != expectedWeighted ||
+        nValid is! int || nSample is! int ||
         minimum is! int || minimum < 30 || nValid < minimum || nSample < nValid ||
         !const ['indicator', 'distribution'].contains(data['type'])) {
       throw const FormatException('Evidencia no publicable');
@@ -80,6 +90,7 @@ class AskSource {
       variable: variable, categories: List.unmodifiable(categories),
       isIndicator: indicator, nValid: nValid, nSample: nSample, minimum: minimum,
       denominator: denominator as String?, methodologyVersion: version as String?,
+      population: population, weighted: weighted,
     );
   }
 }

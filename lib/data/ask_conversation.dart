@@ -217,7 +217,7 @@ AskResponse? conversationalReply(String question, {required bool structured}) {
   List<String> followups = const [];
   if (RegExp(r'^(hola|buenos dias|buenas tardes|buenas noches|buenas|hey)( como estas| que tal)?$').hasMatch(text) ||
       const ['como estas', 'que tal'].contains(text)) {
-    answer = 'Hola. Puedo ayudarte a explorar los resultados de la Encuesta de Juventudes 2026 del total AMG. ¿Qué tema te interesa?';
+    answer = 'Hola. Puedo ayudarte a explorar los resultados de la Encuesta de Juventudes 2026 (AMG y Comunidad Tec cuando haya datos disponibles). ¿Qué tema te interesa?';
     followups = const ['¿Cómo está la felicidad?', '¿Qué datos hay de salud?'];
   } else if (RegExp(r'^(muchas |muchisimas |mil )?gracias( por tu ayuda| por la ayuda| de nuevo)?$').hasMatch(text) ||
       const ['te agradezco', 'muy amable'].contains(text)) {
@@ -230,7 +230,7 @@ AskResponse? conversationalReply(String question, {required bool structured}) {
     'cuales son tus capacidades', 'ayuda',
   ].contains(text)) {
     answer = 'Puedo consultar resultados de bienestar, felicidad, salud, educación, trabajo, seguridad, tiempo libre, hogar, comunidad y transporte de la Encuesta de Juventudes 2026.\n\n'
-        'El alcance actual es el total AMG. No incluye Tec ni comparaciones por municipio, edad, subgrupos o periodos.'
+        'Incluye el total AMG ponderado y la Comunidad Tec (muestra voluntaria sin ponderar cuando existan respuestas publicables). No admite comparaciones por municipio, edad, subgrupos o periodos.'
         '${structured ? '\n\nTambién puedo mostrar los resultados disponibles en tablas o gráficas y explicar su metodología.' : ''}';
     followups = const ['¿Cómo está la felicidad?', '¿Qué datos hay de salud?'];
   } else if (const ['quien eres', 'que eres'].contains(text)) {
