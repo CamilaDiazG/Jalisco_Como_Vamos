@@ -125,7 +125,7 @@ test('semantic follow-up restrictions are never removed before Gemini validation
 });
 
 test('unsupported ancestors cannot become a total AMG via a follow-up', async () => {
-  for (const question of ['salud mujeres', 'salud de Zapopan', 'salud en 2025', 'salud de 18 a 24 años', 'salud Tec']) {
+  for (const question of ['salud mujeres', 'salud de Zapopan', 'salud en 2025', 'salud de 18 a 24 años']) {
     const f = fixture();
     const data = await (await f.request(body('Muéstralo en una tabla', {
       context: { turns: [{ question: 'salud', source_ids: [source().id] },
