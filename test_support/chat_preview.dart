@@ -6,20 +6,16 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:jalisco_como_vamos/data/ask_conversation.dart';
 import 'package:jalisco_como_vamos/screens/preguntas_page.dart';
+import 'package:jalisco_como_vamos/ui/tema.dart';
 import 'ask_fixtures.dart';
 
-/// Local renderer verification only. No authentication, Supabase init or network.
+/// Local renderer verification only. No authentication and no Supabase init:
+/// `invoke` is synthetic, so no data request can leave the device. The only
+/// network use is google_fonts downloading the app typeface (Figtree).
 void main() {
   if (!kDebugMode) throw StateError('Preview is debug-only');
-  HttpOverrides.global = _NoNetwork();
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const ChatPreview());
-}
-
-class _NoNetwork extends HttpOverrides {
-  @override
-  HttpClient createHttpClient(SecurityContext? context) =>
-      throw StateError('Network disabled in the synthetic preview');
 }
 
 class ChatPreview extends StatefulWidget {
@@ -29,13 +25,15 @@ class ChatPreview extends StatefulWidget {
 }
 
 class _ChatPreviewState extends State<ChatPreview> {
+  /// `--dart-define=PREVIEW_V1=true` simula el servicio actual (texto V1).
+  static const _v1 = bool.fromEnvironment('PREVIEW_V1');
   late final AskConversation conversation;
   int _attempt = 0;
 
   @override
   void initState() {
     super.initState();
-    conversation = AskConversation(responseVersion: 2, invoke: (_, body) async {
+    conversation = AskConversation(responseVersion: _v1 ? 1 : 2, invoke: (_, body) async {
       final question = (body['question'] as String).toLowerCase();
       // Deliberate deterministic delay for pending-state inspection, not streaming.
       await Future<void>.delayed(const Duration(milliseconds: 800));
@@ -46,6 +44,11 @@ class _ChatPreviewState extends State<ChatPreview> {
         throw const FunctionException(status: 429, details: {'code': 'RATE_LIMITED'});
       }
       if (question.contains('sesion')) throw const FunctionException(status: 401);
+      if (_v1) {
+        return FunctionResponse(status: 200, data: legacyFixture(
+          kind: question.contains('plantilla') ? 'fuera_de_plantilla'
+              : question.contains('tabla') ? 'distribucion' : 'indicador'));
+      }
       if (question.contains('municipio') || question.contains('2025')) {
         return FunctionResponse(status: 200, data: {
           'answer': 'Ejemplo sintético: esa comparación no está disponible para el total AMG.',
@@ -77,14 +80,7 @@ class _ChatPreviewState extends State<ChatPreview> {
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
     title: 'JCV · Preview local',
-    theme: ThemeData(
-      useMaterial3: true, fontFamily: 'Roboto',
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF003E79),
-        primary: const Color(0xFF003E79), surface: Colors.white),
-      scaffoldBackgroundColor: const Color(0xFFF4F6F9),
-      textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(
-        minimumSize: const Size(48, 48))),
-    ),
+    theme: temaJcv(),
     builder: (context, child) => Column(children: [
       SafeArea(bottom: false, child: Material(color: const Color(0xFF003E79),
         child: const SizedBox(width: double.infinity,
