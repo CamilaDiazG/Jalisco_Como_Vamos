@@ -18,6 +18,18 @@ class DonationsApi {
   DonationsApi(this.client);
   final SupabaseClient client;
 
+  Future<String?> publishableKey() async {
+    if (client.auth.currentSession == null) return null;
+    final result = await client.functions.invoke(
+      'create-donation-intent',
+      method: HttpMethod.get,
+    );
+    final data = result.data;
+    if (result.status != 200 || data is! Map) return null;
+    final key = data['publishableKey'];
+    return key is String && key.startsWith('pk_test_') ? key : null;
+  }
+
   Future<String> createIntent({required String attemptId, required int amountMxn, required bool sendReceipt}) async {
     if (client.auth.currentSession == null) throw StateError('Inicia sesión para donar.');
     final result = await client.functions.invoke('create-donation-intent', body: {

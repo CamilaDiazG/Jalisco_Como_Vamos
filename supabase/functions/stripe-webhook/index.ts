@@ -1,20 +1,33 @@
 import Stripe from 'npm:stripe@^22';
 import { withSupabase } from 'npm:@supabase/server@^1';
 
-const secret = Deno.env.get('STRIPE_SECRET_KEY') ?? '';
-if (!secret.startsWith('sk_test_')) throw new Error('Stripe test secret required');
-const stripe = new Stripe(secret);
 const cryptoProvider = Stripe.createSubtleCryptoProvider();
+let cachedStripe: Stripe | null = null;
+function getStripe(): Stripe | null {
+  const secret = (
+    Deno.env.get('STRIPE_SECRET_KEY') ??
+    Deno.env.get('STRIPE_PRIVATE_KEY') ??
+    ''
+  ).trim();
+  if (!secret.startsWith('sk_test_')) return null;
+  if (!cachedStripe) cachedStripe = new Stripe(secret);
+  return cachedStripe;
+}
 
 export default {
   fetch: withSupabase({ auth: 'none' }, async (request, ctx) => {
     if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+    const stripe = getStripe();
+    const webhookSecret = (Deno.env.get('STRIPE_WEBHOOK_SECRET') ?? '').trim();
+    if (!stripe || !webhookSecret) {
+      return new Response('Webhook not configured', { status: 503 });
+    }
     const signature = request.headers.get('stripe-signature') ?? '';
     const body = await request.text();
     let event: Stripe.Event;
     try {
       event = await stripe.webhooks.constructEventAsync(
-        body, signature, Deno.env.get('STRIPE_WEBHOOK_SECRET')!, undefined, cryptoProvider,
+        body, signature, webhookSecret, undefined, cryptoProvider,
       );
     } catch (_) {
       return new Response('Bad signature', { status: 400 });

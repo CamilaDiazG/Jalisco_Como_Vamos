@@ -1,8 +1,10 @@
+# Auth is checked via withSupabase({ auth: 'user' }) inside each function,
+# supporting asymmetric signing keys (sb_publishable_ / ES256).
 [functions.create-donation-intent]
-verify_jwt = true
+verify_jwt = false
 
 [functions.delete-account]
-verify_jwt = true
+verify_jwt = false
 
 [functions.stripe-webhook]
 verify_jwt = false

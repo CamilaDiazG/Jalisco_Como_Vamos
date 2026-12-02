@@ -1,16 +1,32 @@
 import Stripe from 'npm:stripe@^22';
 import { withSupabase } from 'npm:@supabase/server@^1';
 
-const secret = Deno.env.get('STRIPE_SECRET_KEY') ?? '';
-// This deliverable intentionally accepts only Stripe test-mode payments.
-if (!secret.startsWith('sk_test_')) throw new Error('Stripe test secret required');
-const stripe = new Stripe(secret);
+let cachedStripe: Stripe | null = null;
+function getStripe(): Stripe | null {
+  const secret = (
+    Deno.env.get('STRIPE_SECRET_KEY') ??
+    Deno.env.get('STRIPE_PRIVATE_KEY') ??
+    ''
+  ).trim();
+  // This deliverable intentionally accepts only Stripe test-mode payments.
+  if (!secret.startsWith('sk_test_')) return null;
+  if (!cachedStripe) cachedStripe = new Stripe(secret);
+  return cachedStripe;
+}
 
 export default {
   fetch: withSupabase({ auth: 'user' }, async (request, ctx) => {
-    if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
     const userId = ctx.userClaims?.id;
     if (typeof userId !== 'string') return new Response('Unauthorized', { status: 401 });
+    const stripe = getStripe();
+    if (!stripe) return new Response('Donations not configured', { status: 503 });
+    if (request.method === 'GET') {
+      const pub = (Deno.env.get('STRIPE_PUBLISHABLE_KEY') ?? '').trim();
+      return Response.json({
+        publishableKey: pub.startsWith('pk_test_') ? pub : null,
+      });
+    }
+    if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
 
     let payload: Record<string, unknown>;
     try {
