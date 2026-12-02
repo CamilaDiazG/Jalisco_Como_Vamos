@@ -6,11 +6,21 @@ import 'package:speech_to_text/speech_to_text.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../data/ask_conversation.dart';
+import '../ui/componentes.dart';
+import '../ui/tema.dart';
 import 'ask_evidence.dart';
 
 class _Voz {
   static final speech = SpeechToText();
   static bool avisoAceptado = false;
+  // speech_to_text conserva los callbacks de su primer initialize(): se redirigen
+  // a la pantalla activa para que un chat reabierto siga recibiendo los eventos.
+  static VoidCallback? alCambiarEstado;
+  static VoidCallback? alFallar;
+  static Future<bool> iniciar() => speech.initialize(
+    onStatus: (_) => alCambiarEstado?.call(),
+    onError: (_) => alFallar?.call(),
+  );
 }
 void reiniciarAvisoVoz() => _Voz.avisoAceptado = false;
 
@@ -18,13 +28,13 @@ class PreguntasPage extends StatefulWidget {
   const PreguntasPage({
     super.key, this.invoke, this.controller,
     this.limiteEspera = const Duration(seconds: 60),
-    this.voiceVerified = false, this.onSignIn,
+    this.voiceEnabled = true, this.onSignIn,
   }) : assert(controller == null || invoke == null);
   final AskInvoke? invoke;
   final AskConversation? controller;
   final Duration limiteEspera;
-  /// Opt-in only after recognition has been verified on the target environment.
-  final bool voiceVerified;
+  /// Muestra el dictado. Se puede ocultar donde no haya reconocimiento de voz.
+  final bool voiceEnabled;
   final VoidCallback? onSignIn;
 
   @override
@@ -135,34 +145,26 @@ class _PreguntasPageState extends State<PreguntasPage> with WidgetsBindingObserv
       : 'Al enviar, tu pregunta llega a nuestro servidor y a Gemini, de Google, '
         'que en su nivel gratuito puede usarlo para mejorar sus productos. No incluyas datos personales.';
 
-  Future<bool?> _showPrivacy({bool beforeSend = false}) => showModalBottomSheet<bool>(
-    context: context, useRootNavigator: false, isScrollControlled: true,
-    useSafeArea: true, showDragHandle: true, backgroundColor: Colors.white,
-    builder: (context) => SingleChildScrollView(padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        Row(children: [
-          const Expanded(child: Text('Privacidad de la consulta',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600))),
-          IconButton(tooltip: 'Cerrar privacidad', onPressed: () => Navigator.pop(context, false),
-              icon: const Icon(Icons.close)),
-        ]),
-        const SizedBox(height: 16),
-        Text(_privacy, style: const TextStyle(fontSize: 16, height: 1.5)),
-        const SizedBox(height: 16),
-        const Text('La conversación se conserva solo en memoria durante esta sesión. '
-            'Al iniciar una nueva conversación o cerrar sesión se descarta.',
-            style: TextStyle(fontSize: 16, height: 1.5)),
-        if (widget.voiceVerified) ...[
-          const SizedBox(height: 16),
-          const Text('La voz la procesa el servicio de reconocimiento del teléfono, '
-              'que puede utilizar sus servidores. Jalisco Cómo Vamos no guarda tu audio. '
-              'La transcripción se puede revisar antes de enviarla.',
-              style: TextStyle(fontSize: 16, height: 1.5)),
-        ],
-        const SizedBox(height: 24),
-        FilledButton(onPressed: () => Navigator.pop(context, true),
-            child: Text(beforeSend ? 'Enviar pregunta' : 'Entendido')),
-      ])),
+  TextStyle get _body => estilo(15, color: Marca.secundario).copyWith(height: 1.5);
+
+  Future<bool?> _showPrivacy({bool beforeSend = false}) => mostrarPanel<bool>(
+    context,
+    titulo: 'Privacidad de la consulta',
+    contenido: (panel) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(_privacy, style: _body),
+      const SizedBox(height: Espacio.l),
+      Text('La conversación se conserva solo en memoria durante esta sesión. '
+          'Al iniciar una nueva conversación o cerrar sesión se descarta.', style: _body),
+      if (widget.voiceEnabled) ...[
+        const SizedBox(height: Espacio.l),
+        Text('La voz la procesa el servicio de reconocimiento del teléfono, '
+            'que puede utilizar sus servidores. Jalisco Cómo Vamos no guarda tu audio. '
+            'La transcripción se puede revisar antes de enviarla.', style: _body),
+      ],
+      const SizedBox(height: Espacio.xl),
+      FilledButton(onPressed: () => Navigator.pop(panel, true),
+          child: Text(beforeSend ? 'Enviar pregunta' : 'Entendido')),
+    ]),
   );
 
   Future<void> _send([String? question]) async {
@@ -184,45 +186,36 @@ class _PreguntasPageState extends State<PreguntasPage> with WidgetsBindingObserv
     await chat.send();
   }
 
-  Future<void> _showScope() => showModalBottomSheet<void>(
-    context: context, useRootNavigator: false, isScrollControlled: true,
-    useSafeArea: true, showDragHandle: true,
-    builder: (context) => SingleChildScrollView(padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-        const Text('Qué datos puedes consultar',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
-        const SizedBox(height: 16),
-        const Text('Encuesta de Juventudes 2026 · Total AMG\n\n'
-            'Esta consulta no incluye Tec ni filtros por municipio, edad u otros subgrupos. '
-            'Tampoco permite comparaciones entre periodos, correlaciones o conclusiones causales.\n\n'
-            'Si un resultado no está disponible o su muestra no es publicable, lo indicaremos.',
-            style: TextStyle(fontSize: 16, height: 1.5)),
-        const SizedBox(height: 20),
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Listo')),
-      ])),
-  );
+  Future<void> _showScope() => mostrarAviso(context, 'Qué datos puedes consultar',
+      'Encuesta de Juventudes 2026 · Total AMG\n\n'
+      'Esta consulta no incluye Tec ni filtros por municipio, edad u otros subgrupos. '
+      'Tampoco permite comparaciones entre periodos, correlaciones o conclusiones causales.\n\n'
+      'Si un resultado no está disponible o su muestra no es publicable, lo indicaremos.');
 
   Future<void> _voice() async {
-    if (!widget.voiceVerified || chat.busy || _startingVoice) return;
+    if (!widget.voiceEnabled || chat.busy || _startingVoice) return;
     if (_listening) {
       await _Voz.speech.stop();
       return;
     }
     if (!_Voz.avisoAceptado) {
-      final accepted = await showDialog<bool>(
-        context: context, useRootNavigator: false,
-        builder: (context) => AlertDialog(
-          title: const Text('Aviso de privacidad del micrófono'),
-          content: const SingleChildScrollView(child: Text(
-            'El servicio de voz de tu teléfono puede procesar tu audio en sus servidores. '
-            'Jalisco Cómo Vamos no recibe ni guarda tu audio.\n\n'
-            'La transcripción se puede editar. Solo al pulsar enviar llegará a nuestro servidor y a Gemini. '
-            'En el nivel gratuito, Google puede usar ese texto para mejorar sus productos. No incluyas datos personales.')),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Prefiero escribir')),
-            TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Usar micrófono')),
-          ],
-        ),
+      final accepted = await mostrarPanel<bool>(
+        context,
+        titulo: 'Antes de usar el micrófono',
+        cerrable: false,
+        contenido: (panel) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text('El servicio de voz de tu teléfono puede procesar tu audio en sus servidores. '
+              'Jalisco Cómo Vamos no recibe ni guarda tu audio.\n\n'
+              'La transcripción se puede editar. Solo al pulsar enviar llegará a nuestro servidor y a Gemini. '
+              'En el nivel gratuito, Google puede usar ese texto para mejorar sus productos. '
+              'No incluyas datos personales.', style: _body),
+          const SizedBox(height: Espacio.xl),
+          FilledButton(onPressed: () => Navigator.pop(panel, true),
+              child: const Text('Aceptar y usar micrófono')),
+          const SizedBox(height: Espacio.s),
+          TextButton(onPressed: () => Navigator.pop(panel, false),
+              child: const Text('Prefiero escribir')),
+        ]),
       );
       if (!mounted || accepted != true) return;
       _Voz.avisoAceptado = true;
@@ -230,21 +223,9 @@ class _PreguntasPageState extends State<PreguntasPage> with WidgetsBindingObserv
     setState(() { _startingVoice = true; _voiceError = null; });
     final before = chat.draft;
     try {
-      final available = await _Voz.speech.initialize(
-        onStatus: (_) {
-          if (mounted) {
-            setState(() => _listening = _Voz.speech.isListening);
-          }
-        },
-        onError: (_) {
-          if (mounted) {
-            setState(() {
-              _listening = false;
-              _voiceError = 'No se pudo reconocer la frase. Puedes escribirla o revisar los permisos.';
-            });
-          }
-        },
-      );
+      _Voz.alCambiarEstado = _onVoiceStatus;
+      _Voz.alFallar = _onVoiceError;
+      final available = await _Voz.iniciar();
       if (!mounted) return;
       if (!available) {
         setState(() => _voiceError = 'Reconocimiento no disponible. Puedes escribir o revisar los permisos.');
@@ -278,9 +259,21 @@ class _PreguntasPageState extends State<PreguntasPage> with WidgetsBindingObserv
     }
   }
 
+  void _onVoiceStatus() {
+    if (mounted) setState(() => _listening = _Voz.speech.isListening);
+  }
+
+  void _onVoiceError() {
+    if (!mounted) return;
+    setState(() {
+      _listening = false;
+      _voiceError = 'No se pudo reconocer la frase. Puedes escribirla o revisar los permisos.';
+    });
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (widget.voiceVerified && state != AppLifecycleState.resumed) {
+    if (widget.voiceEnabled && state != AppLifecycleState.resumed) {
       unawaited(_Voz.speech.cancel());
       if (mounted) setState(() => _listening = false);
     }
@@ -291,7 +284,10 @@ class _PreguntasPageState extends State<PreguntasPage> with WidgetsBindingObserv
     WidgetsBinding.instance.removeObserver(this);
     _conversation?.removeListener(_changed);
     if (_ownsConversation) _conversation?.dispose();
-    if (widget.voiceVerified) unawaited(_Voz.speech.cancel());
+    if (widget.voiceEnabled) unawaited(_Voz.speech.cancel());
+    // Solo se sueltan los callbacks propios: otra pantalla pudo registrar los suyos.
+    if (_Voz.alCambiarEstado == _onVoiceStatus) _Voz.alCambiarEstado = null;
+    if (_Voz.alFallar == _onVoiceError) _Voz.alFallar = null;
     _text.dispose();
     _scroll.dispose();
     _focus.dispose();
@@ -325,16 +321,16 @@ class _PreguntasPageState extends State<PreguntasPage> with WidgetsBindingObserv
             child: Row(children: [
               IconButton(tooltip: 'Volver', onPressed: () => Navigator.maybePop(context),
                   icon: const Icon(Icons.arrow_back)),
-              const Expanded(child: Text('Pregúntale a los datos',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, height: 1.25))),
+              Expanded(child: Text('Pregúntale a los datos',
+                  style: estilo(18, peso: FontWeight.w700))),
               TextButton(key: const Key('ask-new'),
                 onPressed: chat.turns.isEmpty && chat.draft.isEmpty ? null : () {
-                  if (widget.voiceVerified) unawaited(_Voz.speech.cancel());
+                  if (widget.voiceEnabled) unawaited(_Voz.speech.cancel());
                   setState(() { _listening = false; _voiceError = null; });
                   chat.newConversation();
                 }, child: const Text('Nueva')),
             ])),
-          const Divider(height: 1, color: Color(0xFFDBE3EC)),
+          const Divider(height: 1, color: Marca.borde),
           ],
           Expanded(child: chat.turns.isEmpty ? _welcome(primary) : Stack(children: [
             ListView.builder(
@@ -362,20 +358,17 @@ class _PreguntasPageState extends State<PreguntasPage> with WidgetsBindingObserv
       child: ConstrainedBox(constraints: BoxConstraints(minHeight: bounds.maxHeight),
         child: Padding(padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisAlignment: MainAxisAlignment.center, children: [
-            Align(alignment: Alignment.centerLeft, child: Image.asset(
-              'assets/images/logo_jaliscocomovamos.png', width: 164, height: 58,
-              fit: BoxFit.contain, alignment: Alignment.centerLeft, semanticLabel: 'Jalisco Cómo Vamos')),
+            const Align(alignment: Alignment.centerLeft, child: LogoJcv(alto: 58)),
             const SizedBox(height: 18),
-            Text('Juventudes 2026 · Total AMG',
-                style: TextStyle(fontSize: 14, height: 1.5, color: primary)),
+            Text('Juventudes 2026 · Total AMG', style: estilo(14, color: primary).copyWith(height: 1.5)),
             const SizedBox(height: 28),
             Semantics(header: true, child: Text('Entiende tu entorno.\nPregunta a los datos.',
-              style: TextStyle(fontSize: 28, height: 1.2, fontWeight: FontWeight.w600, color: primary))),
+              style: estilo(28, peso: FontWeight.w800, color: primary).copyWith(height: 1.2))),
             const SizedBox(height: 28),
             _suggestion('¿Cómo está la felicidad?'),
-            const Divider(height: 1, color: Color(0xFFDBE3EC)),
+            const Divider(height: 1, color: Marca.borde),
             _suggestion('¿Qué datos hay de salud?'),
-            const Divider(height: 1, color: Color(0xFFDBE3EC)),
+            const Divider(height: 1, color: Marca.borde),
             Align(alignment: Alignment.centerLeft, child: TextButton(
               onPressed: _showScope, child: const Text('Conocer las limitaciones'))),
           ])),
@@ -398,7 +391,7 @@ class _PreguntasPageState extends State<PreguntasPage> with WidgetsBindingObserv
         Align(alignment: Alignment.centerRight, child: FractionallySizedBox(widthFactor: .85,
           child: Align(alignment: Alignment.centerRight, child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            decoration: BoxDecoration(color: const Color(0xFFE8EFF7), borderRadius: BorderRadius.circular(16)),
+            decoration: BoxDecoration(color: Marca.azulClaro, borderRadius: bordeRedondo),
             child: SelectableText(turn.question, style: const TextStyle(fontSize: 16, height: 1.5)),
           )),
         )),
@@ -413,7 +406,9 @@ class _PreguntasPageState extends State<PreguntasPage> with WidgetsBindingObserv
           TurnStatus.complete => Column(
             key: ValueKey('answer-${turn.id}'), crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SelectableText(response!.answer, style: const TextStyle(fontSize: 16, height: 1.5)),
+              // Una respuesta V1 reconocida llega solo como evidencia, sin texto crudo.
+              if (response!.answer.trim().isNotEmpty)
+                SelectableText(response.answer, style: const TextStyle(fontSize: 16, height: 1.5)),
               AskEvidence(response: response),
               if (response.followups.isNotEmpty) ...[
                 const SizedBox(height: 16),
@@ -432,32 +427,41 @@ class _PreguntasPageState extends State<PreguntasPage> with WidgetsBindingObserv
     );
   }
 
-  Widget _failure(ChatTurn turn) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Semantics(liveRegion: true, child: Text(turn.failure!.message,
-        style: const TextStyle(fontSize: 16, height: 1.5))),
-    const SizedBox(height: 8),
-    if (turn.failure!.action == AskFailureAction.retry && turn.id == chat.turns.last.id)
-      TextButton(onPressed: chat.busy ? null : () => chat.retry(turn.id), child: const Text('Reintentar')),
-    if (turn.failure!.action == AskFailureAction.signIn)
-      TextButton(onPressed: _signIn, child: const Text('Volver a iniciar sesión')),
-  ]);
+  Widget _failure(ChatTurn turn) {
+    final failure = turn.failure!;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      AvisoEnLinea(
+        titulo: failure.action == AskFailureAction.signIn
+            ? 'Tu sesión terminó'
+            : 'No se pudo completar la consulta',
+        mensaje: failure.message,
+        icono: Icons.error_outline,
+      ),
+      const SizedBox(height: Espacio.s),
+      if (failure.action == AskFailureAction.retry && turn.id == chat.turns.last.id)
+        TextButton(onPressed: chat.busy ? null : () => chat.retry(turn.id), child: const Text('Reintentar')),
+      if (failure.action == AskFailureAction.signIn)
+        TextButton(onPressed: _signIn, child: const Text('Volver a iniciar sesión')),
+    ]);
+  }
 
   Widget _composer(Color primary) => SafeArea(top: false,
     child: Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         if (_voiceError != null) ...[
-          Text(_voiceError!, style: const TextStyle(fontSize: 14, height: 1.4)),
-          TextButton(onPressed: () async {
+          AvisoEnLinea(titulo: 'No se pudo usar el micrófono', mensaje: _voiceError,
+              icono: Icons.mic_off_outlined),
+          Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: () async {
             try { await const MethodChannel('jcv/settings').invokeMethod<void>('openAppSettings'); }
             catch (_) { if (mounted) setState(() => _voiceError = 'Abre los permisos desde los ajustes de Android.'); }
-          }, child: const Text('Revisar permisos')),
+          }, child: const Text('Revisar permisos'))),
         ],
         if (_listening) const Text('Escuchando… Revisa la transcripción antes de enviar.',
             style: TextStyle(fontSize: 14, height: 1.4)),
         Container(
           decoration: BoxDecoration(
-            color: const Color(0xFFF4F6F9), borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: _focus.hasFocus ? primary : const Color(0xFF738296))),
+            color: Marca.superficie, borderRadius: bordeRedondo,
+            border: Border.all(color: _focus.hasFocus ? Marca.azul : Marca.bordeCampo)),
           padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
           child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Expanded(child: TextField(
@@ -470,14 +474,17 @@ class _PreguntasPageState extends State<PreguntasPage> with WidgetsBindingObserv
               onChanged: chat.setDraft,
               style: const TextStyle(fontSize: 16, height: 1.5),
               decoration: const InputDecoration(
+                // El tema global rellena de blanco los campos; aquí el fondo es el del contenedor.
+                filled: false,
                 hintText: 'Escribe tu pregunta', border: InputBorder.none,
                 enabledBorder: InputBorder.none, focusedBorder: InputBorder.none,
                 disabledBorder: InputBorder.none, contentPadding: EdgeInsets.symmetric(vertical: 10),
                 counterText: '',
               ),
             )),
-            if (widget.voiceVerified)
-              IconButton(tooltip: _listening ? 'Detener escucha' : 'Dictar una frase',
+            if (widget.voiceEnabled)
+              IconButton(key: const Key('ask-mic'),
+                tooltip: _listening ? 'Detener escucha' : 'Dictar una frase',
                 onPressed: chat.busy || _startingVoice ? null : _voice,
                 icon: Icon(_listening ? Icons.stop : Icons.mic)),
             SizedBox.square(dimension: 48, child: IconButton.filled(
@@ -494,7 +501,7 @@ class _PreguntasPageState extends State<PreguntasPage> with WidgetsBindingObserv
               style: const TextStyle(fontSize: 14, height: 1.4))),
         if (!_compact)
           Padding(padding: const EdgeInsets.only(top: 8, left: 8, right: 8),
-            child: Text(_privacy, style: const TextStyle(fontSize: 14, height: 1.35, color: Color(0xFF596B80)))),
+            child: Text(_privacy, style: estilo(12, color: Marca.secundario))),
         Align(alignment: Alignment.centerLeft, child: TextButton(
           style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
           onPressed: () async {

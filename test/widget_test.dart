@@ -31,7 +31,7 @@ void main() {
       expect(body['case_id'], matches(RegExp(r'^[A-Za-z0-9_-]{1,100}$')));
       return pending.future;
     })));
-    expect(find.byIcon(Icons.mic), findsNothing);
+    expect(find.byKey(const Key('ask-mic')), findsOneWidget);
     await send(tester);
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     expect(tester.widget<IconButton>(find.byKey(const Key('ask-send'))).onPressed, isNull);
@@ -118,7 +118,7 @@ void main() {
     await tester.tap(find.text('Privacidad de la consulta'));
     await tester.pumpAndSettle();
     expect(find.textContaining('se conserva solo en memoria'), findsOneWidget);
-    await tester.tap(find.byTooltip('Cerrar privacidad'));
+    await tester.tap(find.byTooltip('Cerrar'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('ask-input')), findsOneWidget);
   });
@@ -180,7 +180,7 @@ void main() {
     await tester.tap(find.text('Fuente y metodología'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Respuestas válidas: 100'), findsOneWidget);
-    await tester.tap(find.byTooltip('Cerrar fuentes'));
+    await tester.tap(find.byTooltip('Cerrar'));
     await tester.pumpAndSettle();
     expect(find.text('60.00 %'), findsOneWidget);
   });
@@ -260,7 +260,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(calls, 0);
     expect(find.textContaining('puede usarlo para mejorar sus productos'), findsOneWidget);
-    await tester.tap(find.byTooltip('Cerrar privacidad'));
+    await tester.tap(find.byTooltip('Cerrar'));
     await tester.pumpAndSettle();
     expect(calls, 0);
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, contains('salud'));
@@ -287,5 +287,40 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text.length, 500);
     expect(find.text('500/500'), findsOneWidget);
+  });
+
+  testWidgets('el micrófono se puede ocultar donde no hay reconocimiento de voz', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: PreguntasPage(
+      voiceEnabled: false, invoke: (_, _) async => legacy())));
+    expect(find.byKey(const Key('ask-mic')), findsNothing);
+  });
+
+  testWidgets('V1 con el texto del servicio: gráfica y muestra, sin texto crudo ni id', (tester) async {
+    const id = 'jcv:juventudes2026:v1:AMG:municipio%3Dall:edad%3Dall:bienestar:Q_8';
+    const raw = 'Encuesta de juventudes 2026. AMG; todos los municipios y edades disponibles; '
+        'porcentajes ponderados. felicidad. Algo o muy feliz: 88.24%. '
+        'n válido=1205; n muestra=1207. [$id]';
+    await tester.pumpWidget(MaterialApp(home: PreguntasPage(invoke: (_, _) async =>
+        FunctionResponse(status: 200, data: {
+          'answer': raw, 'citations': [id], 'retrieved_source_ids': [id],
+        }))));
+    await send(tester, '¿Cómo está la felicidad?');
+    await tester.pumpAndSettle();
+    expect(find.text('Felicidad'), findsOneWidget);
+    expect(find.text('Algo o muy feliz'), findsOneWidget);
+    expect(find.text('88.24%'), findsOneWidget);
+    expect(find.text('1205 respuestas válidas de 1207 cuestionarios'), findsOneWidget);
+    expect(find.text('Fuente y metodología'), findsOneWidget);
+    expect(find.textContaining('[jcv'), findsNothing);
+    expect(find.textContaining('n válido='), findsNothing);
+    expect(find.textContaining('Encuesta de juventudes 2026. AMG;'), findsNothing);
+    // El identificador técnico solo aparece dentro de la hoja de fuentes.
+    expect(find.textContaining('municipio%3Dall'), findsNothing);
+    await tester.ensureVisible(find.text('Fuente y metodología'));
+    await tester.tap(find.text('Fuente y metodología'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Respuestas válidas: 1205'), findsOneWidget);
+    expect(find.text('Bienestar subjetivo'), findsOneWidget);
+    expect(find.textContaining('Umbral mínimo'), findsNothing);
   });
 }
