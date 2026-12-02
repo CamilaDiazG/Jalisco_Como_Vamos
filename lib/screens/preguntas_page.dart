@@ -309,12 +309,15 @@ class _PreguntasPageState extends State<PreguntasPage> with WidgetsBindingObserv
   @override
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
+    // Se lee aquí, fuera del Scaffold: con resizeToAvoidBottomInset el Scaffold
+    // consume el inset del teclado y dentro de su body siempre llegaría en 0.
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Scaffold(
       backgroundColor: Colors.white, resizeToAvoidBottomInset: true,
       body: SafeArea(bottom: false, child: LayoutBuilder(builder: (context, bounds) {
         final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
         final readableHeight = bounds.maxHeight / textScale;
-        _compact = MediaQuery.viewInsetsOf(context).bottom > 0 || readableHeight < 440;
+        _compact = keyboardOpen || readableHeight < 440;
         _veryCompact = readableHeight < 300;
         return Column(children: [
           if (!_veryCompact) ...[
