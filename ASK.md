@@ -216,3 +216,96 @@ Orden obligatorio:
 El baseline de `jcvevals` (279 intentos) supera el límite diario: subir
 `por_dia` temporalmente con `create or replace` o repartir la corrida en varios
 días.
+
+## Experiencia conversacional local (rama jcv/premium-ai)
+
+La app conserva el contrato remoto V1 por defecto: solo envía `question` y
+`case_id`. La nueva pantalla incorpora historial en memoria de la sesión,
+composer inferior, saludo/agradecimiento/capacidades locales, borrador,
+reintentos, fuentes citadas y descarte de respuestas tardías. Cambiar de cuenta,
+cerrar sesión o iniciar una conversación nueva descarta ese historial.
+El dashboard mantiene su navegación y sus consultas.
+
+Los saludos puros no consultan datos ni consumen cuota. Un saludo seguido de
+una pregunta estadística sí sigue la ruta estadística. En V1 se conserva el
+historial visual, pero no se envía contexto al servicio y no se deducen
+gráficas a partir de su prosa. Las fuentes V1 se muestran como identificadores
+seleccionables, sin inventar URLs o metodología.
+
+### Contrato V2 preparado; no desplegado ni activado
+
+La petición añade `response_version: 2` y, opcionalmente,
+`context: {turns: [{question, source_ids}]}`. Máximo tres turnos anteriores,
+500 grafemas por antecedente y 8 fuentes por turno; el cuerpo completo sigue
+limitado a 8192 bytes. No se acepta prosa del asistente, roles arbitrarios ni
+agregados enviados por el cliente. Los fallos conservan su pregunta y una
+lista de fuentes vacía, para impedir que se salten restricciones.
+
+El servidor vuelve a consultar agregados autorizados y valida los IDs contra
+la recuperación del antecedente. Los seguimientos explícitos conservan la
+pregunta completa y sus restricciones, incluso cuando repiten el tema.
+Si la ventana de tres turnos pierde la pregunta original, pide aclaración.
+No equivale a memoria temática ilimitada.
+
+La respuesta conserva los campos V1 y añade:
+- `kind`: conversation, statistical, clarification, unsupported o insufficient.
+- `presentation`: text, bar o table.
+- `sources`: evidencia reconstruida exclusivamente desde los RPC validados:
+  id, title, dimension, variable, scope, data y methodology.
+- `observations`, `recommendations` y `followups`.
+
+Las gráficas y tablas usan exactamente los mismos porcentajes ponderados.
+No renormalizan distribuciones, comparan subgrupos ni calculan causalidad.
+Los resultados con muestra insuficiente no exponen cifras ni conteos.
+Gemini selecciona evidencia; su prosa no se publica. Las observaciones son
+descriptivas y las recomendaciones metodológicas, identificadas como propuestas;
+no constituyen recomendaciones causales ni generación libre de análisis.
+Los errores del proveedor en V2 se distinguen de una abstención válida.
+
+La activación futura del cliente se controla con
+`--dart-define=JCV_ASK_V2=true`, desactivado por defecto.
+Antes requiere despliegue autorizado, comprobación de auth/RLS/RPC y pruebas
+reales con una sesión lectora. No se ha desplegado ningún servicio ni cambiado
+la base remota durante esta tarea. La autorización de cambios locales no
+autoriza ejecutar las instrucciones remotas de secciones anteriores.
+
+### Preview reproducible sin datos reales
+
+En PowerShell, desde la raíz:
+
+```powershell
+$env:ORG_GRADLE_PROJECT_jcvPreview='true'
+flutter build apk --debug --no-pub --target test_support/chat_preview.dart
+Remove-Item Env:ORG_GRADLE_PROJECT_jcvPreview
+android analyze build/app/outputs/flutter-apk/app-debug.apk --analysis=basic
+android run build/app/outputs/flutter-apk/app-debug.apk
+```
+
+Comprobar antes de instalar que el paquete sea
+`com.example.jalisco_como_vamos.preview`. El label es “JCV · Preview” y el
+callback de pago usa `jcvstripepreview`, separado de la app normal.
+El entrypoint debug no inicializa Supabase, bloquea las conexiones HTTP Dart
+y muestra permanentemente “PREVIEW LOCAL · DATOS SINTÉTICOS”.
+Los fixtures de 60/40 son exclusivamente de prueba, nunca datos de JCV.
+“salud”, “tabla”, “recomendaciones”, “larga”, “error”, “cuota”, “sesion” y
+“municipio” permiten revisar los estados. “error” falla el primer intento
+y permite reintentar. La pausa controlada prueba procesamiento; no simula streaming.
+
+Para compilar la app normal, quitar la variable de preview y usar
+`flutter build apk --debug --no-pub --target lib/main.dart`.
+Ambas compilaciones escriben `app-debug.apk`; verificar el paquete antes
+de instalar. La preview instalada no reemplaza la app normal.
+
+### Verificación local
+
+```powershell
+flutter analyze --no-pub
+flutter test --no-pub
+node --test evals/ask.test.mjs evals/ask_v2.test.mjs
+node jcvevals/evals/test_oracles.js
+```
+
+El micrófono permanece oculto (`voiceVerified: false`). No activar hasta
+corregir/verificar callbacks del singleton de voz entre pantallas, cancelación
+durante inicialización, permisos, interrupciones y reconocimiento real.
+No se ha probado una conversación autenticada real contra Gemini.

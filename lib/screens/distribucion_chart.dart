@@ -10,16 +10,22 @@ enum VistaDistribucion { barras }
 class DistribucionChart extends StatelessWidget {
   final List<CategoriaDistribucion> categorias;
   final VistaDistribucion vista;
+
+  /// Un solo color para todas las barras (por ejemplo, la evidencia de la IA).
+  /// Sin valor se usa la escala secuencial de las distribuciones.
+  final Color? color;
   const DistribucionChart({
     super.key,
     required this.categorias,
     this.vista = VistaDistribucion.barras,
+    this.color,
   });
 
   /// Escala secuencial para las respuestas y un neutro para "No responde".
   Color _color(int index) {
     final categoria = categorias[index];
     if (categoria.esAusencia) return Marca.noResponde;
+    if (color != null) return color!;
     final respuestas = categorias.where((c) => !c.esAusencia).length;
     final posicion = categorias.take(index).where((c) => !c.esAusencia).length;
     if (respuestas <= 1) return Marca.likert.last;

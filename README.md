@@ -18,7 +18,7 @@ Toda la arquitectura sigue un principio de **privacidad por diseño**: las respu
 | **Participa (Encuesta Tec)** | Implementado | Cuestionario de 14 preguntas (`jcv_tec_bienestar_breve`), consentimiento informado, barra de avance, folio único, validación en servidor (correo `@tec.mx` verificado y edad 18–29) y vista comparativa en `Resultados Tec y AMG`. |
 | **Pregúntale a los datos (IA + voz)** | Implementado | Chat conectado a Edge Function `ask` (`gemini-3.5-flash-lite`), dictado por micrófono editable (`speech_to_text`), citas verificadas contra el backend, abstención segura y límite por usuario. |
 | **Apoya (Donativos Stripe)** | Implementado | `PaymentSheet` en modo de prueba (`sk_test_` / `pk_test_`), Google Pay MXN, montos de \$20 a \$10,000 MXN, idempotencia por `attemptId`, historial y webhook de confirmación. |
-| **Pruebas y verificación** | Implementado | **51 pruebas** en Flutter (`flutter test`), **22 pruebas** de backend IA (`node --test evals/ask.test.mjs`) y scripts SQL de verificación. |
+| **Pruebas y verificación** | Implementado | **124 pruebas** en Flutter (`flutter test`), pruebas de backend IA (`node --test evals/ask.test.mjs evals/ask_v2.test.mjs`) y scripts SQL de verificación. |
 
 ---
 
@@ -91,7 +91,7 @@ jalisco_como_vamos/
 │   ├── test_ask_authorized.sql
 │   ├── test_ask_rate_limit.sql
 │   └── test_tec_survey.sql
-├── test/                                   # 51 pruebas unitarias y de widgets en Flutter
+├── test/                                   # 124 pruebas unitarias y de widgets en Flutter
 ├── ASK.md
 ├── DEMO_HOY.md
 ├── pubspec.yaml
@@ -227,11 +227,11 @@ Ejecuta toda la batería de pruebas locales desde la raíz del proyecto:
 # Análisis estático de Dart/Flutter
 flutter analyze --no-pub
 
-# 51 pruebas unitarias y de widgets (privacidad, donativos, auth, instrumento Tec, ask UI)
+# 124 pruebas unitarias y de widgets (privacidad, donativos, auth, instrumento Tec, ask UI)
 flutter test --no-pub
 
-# 22 pruebas de lógica, seguridad y anti-alucinación de la Edge Function `ask`
-node --test evals/ask.test.mjs
+# Pruebas de lógica, seguridad y anti-alucinación de la Edge Function `ask`
+node --test evals/ask.test.mjs evals/ask_v2.test.mjs
 ```
 
 Y en **Supabase → SQL Editor**, puedes ejecutar los scripts de comprobación en frío (sin alterar datos):

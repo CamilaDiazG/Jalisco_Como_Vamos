@@ -27,9 +27,19 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["jcvAppLabel"] = "jalisco_como_vamos"
+        manifestPlaceholders["jcvStripeScheme"] = "jcvstripe"
     }
 
     buildTypes {
+        getByName("debug") {
+            // Explicit local UI preview: separate package and payment callback.
+            if (providers.gradleProperty("jcvPreview").orNull == "true") {
+                applicationIdSuffix = ".preview"
+                manifestPlaceholders["jcvAppLabel"] = "JCV · Preview"
+                manifestPlaceholders["jcvStripeScheme"] = "jcvstripepreview"
+            }
+        }
         release {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // TODO: Add your own signing config for the release build.

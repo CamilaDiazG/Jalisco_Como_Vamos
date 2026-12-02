@@ -9,6 +9,7 @@ import 'dimension_page.dart';
 import 'donations_page.dart';
 import 'participa_page.dart';
 import 'preguntas_page.dart';
+import 'tarjeta_dimension.dart';
 
 export '../ui/componentes.dart' show mostrarAviso;
 export '../ui/tema.dart' show Marca, estilo;
@@ -655,60 +656,68 @@ class TarjetaIndicador extends StatelessWidget {
   }
 }
 
-class _AccesoPreguntas extends StatelessWidget {
+/// Acceso al chat de IA. Es una imagen con su propia sombra y márgenes
+/// transparentes (1380 × 384); el texto va dentro del arte, por eso se declara
+/// una etiqueta de accesibilidad equivalente.
+class _AccesoPreguntas extends StatefulWidget {
   final VoidCallback alPulsar;
   const _AccesoPreguntas({required this.alPulsar});
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: Marca.azul,
-    borderRadius: bordeRedondo,
-    child: InkWell(
-      borderRadius: bordeRedondo,
-      onTap: alPulsar,
-      child: Padding(
-        padding: const EdgeInsets.all(Espacio.l),
-        child: Row(
-          children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.14),
-                borderRadius: bordeRedondo,
-              ),
-              child: const Icon(Icons.mic_none, color: Colors.white),
-            ),
-            const SizedBox(width: Espacio.l),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Pregúntale a los datos',
-                    style: estilo(
-                      16,
-                      peso: FontWeight.w700,
-                      color: Colors.white,
+  State<_AccesoPreguntas> createState() => _AccesoPreguntasState();
+}
+
+class _AccesoPreguntasState extends State<_AccesoPreguntas> {
+  static const _ancho = 1380.0;
+  static const _alto = 384.0;
+  // Ancho del rectángulo visible: el resto es margen para la sombra.
+  static const _anchoVisible = 1260.0;
+  bool _presionado = false;
+
+  void _marcar(bool valor) {
+    if (_presionado != valor) setState(() => _presionado = valor);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sinAnimacion = MediaQuery.disableAnimationsOf(context);
+    return Semantics(
+      button: true,
+      label: 'Pregúntale a los datos. Consulta por texto o voz',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.alPulsar,
+        onTapDown: (_) => _marcar(true),
+        onTapUp: (_) => _marcar(false),
+        onTapCancel: () => _marcar(false),
+        child: ExcludeSemantics(
+          child: LayoutBuilder(
+            builder: (context, restricciones) {
+              // La imagen se agranda para que el borde azul coincida con el contenido.
+              final ancho = restricciones.maxWidth * _ancho / _anchoVisible;
+              return AnimatedScale(
+                scale: _presionado ? 0.98 : 1,
+                duration: sinAnimacion ? Duration.zero : Movimiento.corto,
+                curve: Movimiento.entrada,
+                child: SizedBox(
+                  height: ancho * _alto / _ancho,
+                  child: OverflowBox(
+                    minWidth: ancho,
+                    maxWidth: ancho,
+                    child: Image.asset(
+                      'assets/images/ask_data_banner.png',
+                      width: ancho,
+                      fit: BoxFit.fitWidth,
                     ),
                   ),
-                  const SizedBox(height: Espacio.xs),
-                  Text(
-                    'Consulta por texto o voz',
-                    style: estilo(
-                      14,
-                      color: Colors.white.withValues(alpha: 0.8),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.arrow_forward, color: Colors.white),
-          ],
+                ),
+              );
+            },
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _RejillaDimensiones extends StatelessWidget {
@@ -723,38 +732,14 @@ class _RejillaDimensiones extends StatelessWidget {
         spacing: Espacio.m,
         runSpacing: Espacio.m,
         children: [
-          for (final (i, (nombre, codigo, icono)) in dimensiones.indexed)
+          for (final (i, (nombre, codigo, _)) in dimensiones.indexed)
             SizedBox(
               width: ancho,
               child: Aparecer(
                 orden: i,
-                child: Material(
-                  color: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: bordeRedondo,
-                    side: const BorderSide(color: Marca.borde),
-                  ),
-                  child: InkWell(
-                    borderRadius: bordeRedondo,
-                    onTap: () => alElegir(nombre, codigo),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 96),
-                      child: Padding(
-                        padding: const EdgeInsets.all(Espacio.l),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(icono, color: Marca.azul),
-                            const SizedBox(height: Espacio.m),
-                            Text(
-                              nombre,
-                              style: estilo(14, peso: FontWeight.w700),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
+                child: TarjetaDimension(
+                  nombre: nombre,
+                  alPulsar: () => alElegir(nombre, codigo),
                 ),
               ),
             ),
