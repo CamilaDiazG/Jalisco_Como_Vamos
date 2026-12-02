@@ -1,3 +1,4 @@
+import 'ask_v1_adapter.dart';
 import 'dimension_models.dart';
 
 enum AskKind { conversation, statistical, clarification, unsupported, insufficient }
@@ -8,7 +9,7 @@ class AskSource {
   const AskSource({
     required this.id, required this.title, required this.dimension,
     required this.variable, required this.categories, required this.isIndicator,
-    required this.nValid, required this.nSample, required this.minimum,
+    required this.nValid, required this.nSample, this.minimum,
     this.denominator, this.methodologyVersion,
   });
   final String id;
@@ -19,7 +20,8 @@ class AskSource {
   final bool isIndicator;
   final int nValid;
   final int nSample;
-  final int minimum;
+  /// Umbral de respuestas válidas. Es nulo cuando el servicio no lo informa (V1).
+  final int? minimum;
   final String? denominator;
   final String? methodologyVersion;
 
@@ -110,9 +112,13 @@ class AskResponse {
       throw const FormatException('Fuentes ajenas a la consulta');
     }
     if (!json.containsKey('response_version')) {
-      return AskResponse(answer: answer,
+      // V1 llega como texto armado por el servidor; se reordena como evidencia
+      // solo si coincide exactamente con su plantilla.
+      final legacy = readLegacyAnswer(answer, citations, retrieved);
+      return AskResponse(answer: legacy.text,
         kind: citations.isEmpty ? AskKind.insufficient : AskKind.statistical,
-        citations: citations, retrievedSourceIds: retrieved);
+        presentation: legacy.sources.isEmpty ? AskPresentation.text : AskPresentation.bar,
+        citations: citations, retrievedSourceIds: retrieved, sources: legacy.sources);
     }
     if (json['response_version'] != 2 ||
         !const ['conversation', 'statistical', 'clarification', 'unsupported', 'insufficient']
