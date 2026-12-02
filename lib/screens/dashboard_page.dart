@@ -9,6 +9,7 @@ import 'dimension_page.dart';
 import 'donations_page.dart';
 import 'participa_page.dart';
 import 'preguntas_page.dart';
+import 'tarjeta_dimension.dart';
 
 export '../ui/componentes.dart' show mostrarAviso;
 export '../ui/tema.dart' show Marca, estilo;
@@ -731,38 +732,14 @@ class _RejillaDimensiones extends StatelessWidget {
         spacing: Espacio.m,
         runSpacing: Espacio.m,
         children: [
-          for (final (i, (nombre, codigo, icono)) in dimensiones.indexed)
+          for (final (i, (nombre, codigo, _)) in dimensiones.indexed)
             SizedBox(
               width: ancho,
               child: Aparecer(
                 orden: i,
-                child: Material(
-                  color: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: bordeRedondo,
-                    side: const BorderSide(color: Marca.borde),
-                  ),
-                  child: InkWell(
-                    borderRadius: bordeRedondo,
-                    onTap: () => alElegir(nombre, codigo),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 96),
-                      child: Padding(
-                        padding: const EdgeInsets.all(Espacio.l),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(icono, color: Marca.azul),
-                            const SizedBox(height: Espacio.m),
-                            Text(
-                              nombre,
-                              style: estilo(14, peso: FontWeight.w700),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
+                child: TarjetaDimension(
+                  nombre: nombre,
+                  alPulsar: () => alElegir(nombre, codigo),
                 ),
               ),
             ),
