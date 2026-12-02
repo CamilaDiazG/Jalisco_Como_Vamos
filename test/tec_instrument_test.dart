@@ -5,16 +5,16 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test(
-    'borrador breve cubre las ocho dimensiones sin datos personales libres',
+    'instrumento breve cubre las ocho dimensiones y está listo para publicar',
     () async {
-      final draft = await TecInstrument.draft();
-      expect(draft.questions, hasLength(14));
+      final instrument = await TecInstrument.draft();
+      expect(instrument.questions, hasLength(14));
       expect(
-        draft.questions.map((q) => q.id).toSet().length,
-        draft.questions.length,
+        instrument.questions.map((q) => q.id).toSet().length,
+        instrument.questions.length,
       );
       expect(
-        draft.questions.map((q) => q.dimension).toSet(),
+        instrument.questions.map((q) => q.dimension).toSet(),
         containsAll({
           'bienestar_subjetivo',
           'educacion_trabajo',
@@ -27,20 +27,24 @@ void main() {
         }),
       );
       expect(
-        draft.questions.where((q) => q.type == 'integer').map((q) => q.id),
+        instrument.questions.where((q) => q.type == 'integer').map((q) => q.id),
         ['Q_72'],
       );
-      expect(draft.questions.where((q) => !q.required).map((q) => q.id), [
+      expect(instrument.questions.where((q) => !q.required).map((q) => q.id), [
         'Q_71',
       ]);
-      for (final question in draft.questions.where((q) => q.type == 'single')) {
+      for (final question
+          in instrument.questions.where((q) => q.type == 'single')) {
         expect(question.options, isNotEmpty);
         expect(
           question.options.map((o) => o.code).toSet().length,
           question.options.length,
         );
       }
-      expect(draft.consentVersion.toLowerCase(), contains('borrador'));
+      expect(instrument.consentVersion.toLowerCase(), isNot(contains('borrador')));
+      expect(instrument.consentVersion.toLowerCase(), isNot(contains('draft')));
+      expect(instrument.consentText, isNot(contains('[')));
+      expect(instrument.privacyNotice, isNot(contains('[')));
     },
   );
 }

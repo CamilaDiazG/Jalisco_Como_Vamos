@@ -44,7 +44,7 @@ class _ParticipaPageState extends State<ParticipaPage> {
         draft,
         false,
         null,
-        'No se pudo comprobar la publicación. Solo se muestra el borrador; no se enviarán respuestas.',
+        'No se pudo conectar con el servidor. Revisa tu conexión y pulsa Actualizar estado para participar.',
       );
     }
   }
@@ -172,78 +172,17 @@ class _ParticipaPageState extends State<ParticipaPage> {
     );
   }
 
-  Widget _proximamente(TecInstrument instrument) => Column(
+  Widget _noDisponible(TecInstrument instrument) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: Espacio.m,
-          vertical: Espacio.xs,
-        ),
-        decoration: BoxDecoration(
-          color: Marca.amarilloClaro,
-          borderRadius: bordeRedondo,
-        ),
-        child: Text(
-          'PRÓXIMAMENTE',
-          style: estilo(12, peso: FontWeight.w800).copyWith(letterSpacing: 1),
-        ),
-      ),
-      const SizedBox(height: Espacio.m),
       Text(
-        'La encuesta Tec está por abrir',
+        'Encuesta de bienestar Tec',
         style: estilo(28, peso: FontWeight.w800),
       ),
-      const SizedBox(height: Espacio.xl),
-      for (final (icono, titulo, texto) in [
-        (
-          Icons.help_outline,
-          'Qué es',
-          'Una encuesta breve sobre tu bienestar para estudiantes del Tec de 18 a 29 años.',
-        ),
-        (
-          Icons.insights_outlined,
-          'Para qué sirve',
-          'Tus respuestas se suman de forma agregada para comparar a la comunidad Tec con las juventudes del AMG.',
-        ),
-        (
-          Icons.event_outlined,
-          'Cuándo',
-          'Se abrirá cuando el socio formador apruebe el cuestionario y el aviso de privacidad. Vuelve a revisar esta pantalla.',
-        ),
-      ])
-        Padding(
-          padding: const EdgeInsets.only(bottom: Espacio.l),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: Marca.azulClaro,
-                  borderRadius: bordeRedondo,
-                ),
-                child: Icon(icono, color: Marca.azul, size: 20),
-              ),
-              const SizedBox(width: Espacio.l),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(titulo, style: estilo(15, peso: FontWeight.w700)),
-                    const SizedBox(height: Espacio.xs),
-                    Text(texto, style: estilo(14, color: Marca.secundario)),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
+      const SizedBox(height: Espacio.s),
       Text(
-        'Así funcionará: aceptas el consentimiento, respondes ${instrument.questions.length} '
-        'preguntas con una barra de avance y recibes un folio al terminar.',
-        style: estilo(14, color: Marca.secundario),
+        instrument.introduction,
+        style: estilo(15, color: Marca.secundario),
       ),
     ],
   );
@@ -282,7 +221,7 @@ class _ParticipaPageState extends State<ParticipaPage> {
                     ),
                     children: [
                       if (!state.published)
-                        _proximamente(instrument)
+                        _noDisponible(instrument)
                       else ...[
                         Text(
                           'Encuesta de bienestar Tec',
@@ -314,10 +253,10 @@ class _ParticipaPageState extends State<ParticipaPage> {
                         label: const Text('Ver resultados Tec y AMG'),
                       ),
                       const SizedBox(height: Espacio.xxl),
-                      if (!state.published)
+                      if (!state.published && state.error == null)
                         _notice(
-                          'Vista previa · no se reciben respuestas',
-                          'El instrumento y el aviso son borradores. El socio formador debe aprobarlos antes de abrir la encuesta.',
+                          'Encuesta no disponible por el momento',
+                          'Pulsa Actualizar estado para volver a comprobar la disponibilidad.',
                           tipo: TipoAviso.info,
                         ),
                       Text(
@@ -372,9 +311,7 @@ class _ParticipaPageState extends State<ParticipaPage> {
                         children: [
                           Expanded(
                             child: Text(
-                              state.published
-                                  ? 'Preguntas'
-                                  : 'Borrador de preguntas',
+                              'Preguntas',
                               style: estilo(18, peso: FontWeight.w800),
                             ),
                           ),
@@ -443,7 +380,7 @@ class _ParticipaPageState extends State<ParticipaPage> {
                             ? 'Respuesta enviada'
                             : state.published
                             ? 'Enviar respuestas'
-                            : 'Envío pendiente de aprobación',
+                            : 'Encuesta no disponible',
                       ),
                     ),
                   ),

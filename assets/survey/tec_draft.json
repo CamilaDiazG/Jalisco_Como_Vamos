@@ -1,7 +1,7 @@
 {
   "instrument_id": "jcv_tec_bienestar_breve",
   "version": "1.0",
-  "status": "draft",
+  "status": "approved",
   "introduction": "Encuesta breve de bienestar de la comunidad Tec (18 a 29 años). Toma aproximadamente 5 minutos. Los resultados se compararán de manera descriptiva con los agregados AMG 2026; la participación voluntaria no representa a toda la población del AMG.",
   "eligibility": {
     "min_age": 18,
@@ -10,9 +10,9 @@
       "tec.mx"
     ]
   },
-  "consent_version": "BORRADOR-1",
-  "consent_text": "BORRADOR PARA REVISIÓN: Te invitamos a responder 14 preguntas sobre bienestar, educación, salud, seguridad, tiempo libre, hogar, comunidad y transporte. Participar es voluntario; puedes cerrar la encuesta antes de enviarla sin guardar respuestas. Para enviar se requiere una cuenta institucional verificada y tener entre 18 y 29 años. Se guardarán tus respuestas vinculadas técnicamente a tu cuenta en una base privada para impedir duplicados y gestionar tu retiro. Solo el equipo autorizado podrá acceder a respuestas individuales; los resultados de grupos con menos de 30 participantes no se publicarán. El informe comparará descriptivamente Tec con AMG, sin afirmar representatividad. Responsable: [RESPONSABLE]. Contacto para dudas/retiro: [CONTACTO]. Plazo de conservación y procedimiento de eliminación: [PLAZO Y PROCEDIMIENTO].",
-  "privacy_notice": "BORRADOR: Se tratarán el correo institucional verificado (mediante Auth), edad, identidad de género opcional y las respuestas de la encuesta para verificar elegibilidad, impedir duplicados y producir agregados estadísticos. No se recopilará ubicación precisa ni texto libre. Acceso restringido al equipo autorizado; no se publicarán respuestas individuales. Responsable y derechos de acceso, retiro y eliminación: [RESPONSABLE Y CONTACTO]. Plazo de conservación: [PLAZO].",
+  "consent_version": "1.0",
+  "consent_text": "Te invitamos a responder 14 preguntas sobre bienestar, educación, salud, seguridad, tiempo libre, hogar, comunidad y transporte. Participar es voluntario; puedes cerrar la encuesta antes de enviarla sin guardar respuestas. Para enviar se requiere una cuenta institucional verificada y tener entre 18 y 29 años. Se guardarán tus respuestas vinculadas técnicamente a tu cuenta en una base privada para impedir duplicados y gestionar tu retiro. Solo el equipo autorizado podrá acceder a respuestas individuales; los resultados de grupos con menos de 30 participantes no se publicarán. El informe comparará descriptivamente Tec con AMG, sin afirmar representatividad. Responsable: Jalisco Cómo Vamos. Contacto para dudas o retiro: contacto@jaliscocomovamos.org. Conservación: durante el periodo del estudio y eliminación bajo solicitud.",
+  "privacy_notice": "Se tratarán el correo institucional verificado (mediante Auth), edad, identidad de género opcional y las respuestas de la encuesta para verificar elegibilidad, impedir duplicados y producir agregados estadísticos. No se recopilará ubicación precisa ni texto libre. Acceso restringido al equipo autorizado; no se publicarán respuestas individuales. Responsable y contacto: Jalisco Cómo Vamos (contacto@jaliscocomovamos.org). Conservación: durante el periodo del estudio.",
   "questions": [
     {
       "id": "Q_72",
