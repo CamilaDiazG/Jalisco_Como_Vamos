@@ -11,6 +11,7 @@ Future<void> abrir(WidgetTester tester, {String? aviso}) async {
 void main() {
   testWidgets('campos vacíos muestran qué falta', (tester) async {
     await abrir(tester);
+    await tester.ensureVisible(find.text('Entrar'));
     await tester.tap(find.text('Entrar'));
     await tester.pump();
     expect(find.text('Escribe tu correo.'), findsOneWidget);
@@ -21,9 +22,13 @@ void main() {
     await abrir(tester);
     await tester.enterText(find.byType(TextFormField).first, 'correo-sin-arroba');
     await tester.enterText(find.byType(TextFormField).last, 'una-contraseña');
+    await tester.ensureVisible(find.text('Entrar'));
     await tester.tap(find.text('Entrar'));
     await tester.pump();
-    expect(find.text('Revisa el correo electrónico.'), findsOneWidget);
+    expect(
+      find.text('Revisa tu correo. Debe tener el formato nombre@correo.com.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('muestra el aviso que recibe del AuthGate', (tester) async {
