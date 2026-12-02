@@ -4,6 +4,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import '../data/tec_survey_api.dart';
+import '../ui/componentes.dart';
+import '../ui/tema.dart';
 import 'tec_results_page.dart';
 
 class ParticipaPage extends StatefulWidget {
@@ -21,7 +23,6 @@ class _SurveyState {
 }
 
 class _ParticipaPageState extends State<ParticipaPage> {
-  static const _blue = Color(0xFF003E79);
   late final TecSurveyApi _api = TecSurveyApi(Supabase.instance.client);
   late Future<_SurveyState> _load = _loadInstrument();
   final _age = TextEditingController();
@@ -127,9 +128,9 @@ class _ParticipaPageState extends State<ParticipaPage> {
           FilteringTextInputFormatter.digitsOnly,
           LengthLimitingTextInputFormatter(2),
         ],
+        style: estilo(16),
         decoration: const InputDecoration(
-          labelText: 'Edad en años cumplidos (18–29)',
-          border: OutlineInputBorder(),
+          hintText: 'Edad en años cumplidos (18–29)',
         ),
         onChanged: (value) => setState(() {
           final parsed = int.tryParse(value);
@@ -145,11 +146,12 @@ class _ParticipaPageState extends State<ParticipaPage> {
       initialValue: _answers[question.id],
       isExpanded: true,
       decoration: InputDecoration(
-        labelText:
-            'Pregunta $number${question.required ? ' · obligatoria' : ' · opcional'}',
-        border: const OutlineInputBorder(),
+        helperText: question.required ? 'Obligatoria' : 'Opcional',
       ),
-      hint: const Text('Elige una respuesta'),
+      hint: Text(
+        'Elige una respuesta',
+        style: estilo(15, color: Marca.secundario),
+      ),
       items: question.options
           .map(
             (option) => DropdownMenuItem(
@@ -170,145 +172,283 @@ class _ParticipaPageState extends State<ParticipaPage> {
     );
   }
 
+  Widget _proximamente(TecInstrument instrument) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: Espacio.m,
+          vertical: Espacio.xs,
+        ),
+        decoration: BoxDecoration(
+          color: Marca.amarilloClaro,
+          borderRadius: bordeRedondo,
+        ),
+        child: Text(
+          'PRÓXIMAMENTE',
+          style: estilo(12, peso: FontWeight.w800).copyWith(letterSpacing: 1),
+        ),
+      ),
+      const SizedBox(height: Espacio.m),
+      Text(
+        'La encuesta Tec está por abrir',
+        style: estilo(28, peso: FontWeight.w800),
+      ),
+      const SizedBox(height: Espacio.xl),
+      for (final (icono, titulo, texto) in [
+        (
+          Icons.help_outline,
+          'Qué es',
+          'Una encuesta breve sobre tu bienestar para estudiantes del Tec de 18 a 29 años.',
+        ),
+        (
+          Icons.insights_outlined,
+          'Para qué sirve',
+          'Tus respuestas se suman de forma agregada para comparar a la comunidad Tec con las juventudes del AMG.',
+        ),
+        (
+          Icons.event_outlined,
+          'Cuándo',
+          'Se abrirá cuando el socio formador apruebe el cuestionario y el aviso de privacidad. Vuelve a revisar esta pantalla.',
+        ),
+      ])
+        Padding(
+          padding: const EdgeInsets.only(bottom: Espacio.l),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: Marca.azulClaro,
+                  borderRadius: bordeRedondo,
+                ),
+                child: Icon(icono, color: Marca.azul, size: 20),
+              ),
+              const SizedBox(width: Espacio.l),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(titulo, style: estilo(15, peso: FontWeight.w700)),
+                    const SizedBox(height: Espacio.xs),
+                    Text(texto, style: estilo(14, color: Marca.secundario)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      Text(
+        'Así funcionará: aceptas el consentimiento, respondes ${instrument.questions.length} '
+        'preguntas con una barra de avance y recibes un folio al terminar.',
+        style: estilo(14, color: Marca.secundario),
+      ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xFFF4F6F9),
-    appBar: AppBar(title: const Text('Participa · Tec')),
+    appBar: AppBar(title: const Text('Participa')),
     body: FutureBuilder<_SurveyState>(
       future: _load,
       builder: (context, snapshot) {
         if (!snapshot.hasData) {
-          return const Center(child: CircularProgressIndicator());
+          return const Padding(
+            padding: EdgeInsets.all(Espacio.xl),
+            child: EsqueletoLista(),
+          );
         }
         final state = snapshot.data!;
         final instrument = state.instrument;
         final receipt = _receipt ?? state.receipt;
+        final total = instrument.questions.length;
         final answered = instrument.questions
             .where((q) => _answers.containsKey(q.id))
             .length;
-        return ListView(
-          padding: const EdgeInsets.all(20),
+        return Column(
           children: [
-            const Text(
-              'Encuesta de bienestar',
-              style: TextStyle(
-                fontSize: 25,
-                fontWeight: FontWeight.bold,
-                color: _blue,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(instrument.introduction),
-            const SizedBox(height: 16),
-            if (!state.published)
-              _notice(
-                'Vista previa · no se reciben respuestas',
-                'El instrumento y el aviso son borradores. El socio formador debe aprobarlos antes de abrir la encuesta.',
-              ),
-            if (state.error != null)
-              _notice('Servicio no disponible', state.error!),
-            if (receipt != null)
-              _notice(
-                '¡Gracias por participar!',
-                'Tu envío se recibió. Folio: $receipt. No puedes enviar otra respuesta con esta cuenta.',
-              ),
-            OutlinedButton.icon(
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute<void>(builder: (_) => const TecResultsPage()),
-              ),
-              icon: const Icon(Icons.bar_chart),
-              label: const Text('Ver resultados Tec y AMG'),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              'Consentimiento · versión ${instrument.consentVersion}',
-              style: const TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w600,
-                color: _blue,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(instrument.consentText),
-            ExpansionTile(
-              title: const Text('Cómo se usarán mis datos'),
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  child: Text(instrument.privacyNotice),
-                ),
-              ],
-            ),
-            if (state.published && receipt == null)
-              CheckboxListTile(
-                value: _consent,
-                onChanged: _sending
-                    ? null
-                    : (value) => setState(() => _consent = value ?? false),
-                title: const Text(
-                  'Leí la información y acepto participar voluntariamente',
-                ),
-                controlAffinity: ListTileControlAffinity.leading,
-                contentPadding: EdgeInsets.zero,
-              ),
-            const SizedBox(height: 12),
-            Text(
-              'Preguntas ($answered/${instrument.questions.length} respondidas)',
-              style: const TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w600,
-                color: _blue,
-              ),
-            ),
-            for (var i = 0; i < instrument.questions.length; i++) ...[
-              Card(
-                elevation: 0,
-                color: Colors.white,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(
+                      Espacio.xl,
+                      Espacio.s,
+                      Espacio.xl,
+                      Espacio.xxl,
+                    ),
                     children: [
+                      if (!state.published)
+                        _proximamente(instrument)
+                      else ...[
+                        Text(
+                          'Encuesta de bienestar Tec',
+                          style: estilo(28, peso: FontWeight.w800),
+                        ),
+                        const SizedBox(height: Espacio.s),
+                        Text(
+                          instrument.introduction,
+                          style: estilo(15, color: Marca.secundario),
+                        ),
+                      ],
+                      const SizedBox(height: Espacio.l),
+                      if (state.error != null)
+                        _notice('Servicio no disponible', state.error!),
+                      if (receipt != null)
+                        _notice(
+                          '¡Gracias por participar!',
+                          'Tu envío se recibió. Folio: $receipt. No puedes enviar otra respuesta con esta cuenta.',
+                          tipo: TipoAviso.exito,
+                        ),
+                      OutlinedButton.icon(
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => const TecResultsPage(),
+                          ),
+                        ),
+                        icon: const Icon(Icons.bar_chart),
+                        label: const Text('Ver resultados Tec y AMG'),
+                      ),
+                      const SizedBox(height: Espacio.xxl),
+                      if (!state.published)
+                        _notice(
+                          'Vista previa · no se reciben respuestas',
+                          'El instrumento y el aviso son borradores. El socio formador debe aprobarlos antes de abrir la encuesta.',
+                          tipo: TipoAviso.info,
+                        ),
                       Text(
-                        '${i + 1}. ${instrument.questions[i].title}',
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w600,
-                          color: _blue,
+                        'Consentimiento · versión ${instrument.consentVersion}',
+                        style: estilo(18, peso: FontWeight.w800),
+                      ),
+                      const SizedBox(height: Espacio.s),
+                      Text(instrument.consentText, style: estilo(15)),
+                      Theme(
+                        data: Theme.of(context)
+                            .copyWith(dividerColor: Colors.transparent),
+                        child: ExpansionTile(
+                          tilePadding: EdgeInsets.zero,
+                          iconColor: Marca.azul,
+                          collapsedIconColor: Marca.azul,
+                          title: Text(
+                            'Cómo se usarán mis datos',
+                            style: estilo(
+                              15,
+                              peso: FontWeight.w700,
+                              color: Marca.azul,
+                            ),
+                          ),
+                          expandedAlignment: Alignment.centerLeft,
+                          childrenPadding: const EdgeInsets.only(
+                            bottom: Espacio.l,
+                          ),
+                          children: [
+                            Text(
+                              instrument.privacyNotice,
+                              style: estilo(14, color: Marca.secundario),
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      _question(instrument.questions[i], i + 1),
+                      if (state.published && receipt == null)
+                        CheckboxListTile(
+                          value: _consent,
+                          onChanged: _sending
+                              ? null
+                              : (value) =>
+                                    setState(() => _consent = value ?? false),
+                          title: Text(
+                            'Leí la información y acepto participar voluntariamente',
+                            style: estilo(15, peso: FontWeight.w600),
+                          ),
+                          controlAffinity: ListTileControlAffinity.leading,
+                          contentPadding: EdgeInsets.zero,
+                        ),
+                      const SizedBox(height: Espacio.xl),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              state.published
+                                  ? 'Preguntas'
+                                  : 'Borrador de preguntas',
+                              style: estilo(18, peso: FontWeight.w800),
+                            ),
+                          ),
+                          Text(
+                            '$answered de $total',
+                            style: estilo(
+                              14,
+                              peso: FontWeight.w700,
+                              color: Marca.secundario,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: Espacio.s),
+                      BarraAnimada(
+                        valor: total == 0 ? 0 : answered * 100 / total,
+                        color: Marca.azul,
+                        alto: 6,
+                      ),
+                      const SizedBox(height: Espacio.l),
+                      for (var i = 0; i < total; i++)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: Espacio.xl),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                '${i + 1}. ${instrument.questions[i].title}',
+                                style: estilo(15, peso: FontWeight.w700),
+                              ),
+                              const SizedBox(height: Espacio.s),
+                              _question(instrument.questions[i], i + 1),
+                            ],
+                          ),
+                        ),
+                      if (_error != null) _notice('No se pudo enviar', _error!),
+                      Center(
+                        child: TextButton(
+                          onPressed: _reload,
+                          child: const Text('Actualizar estado'),
+                        ),
+                      ),
                     ],
                   ),
                 ),
               ),
-              const SizedBox(height: 8),
-            ],
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text(
-                  _error!,
-                  style: const TextStyle(color: Color(0xFFB00020)),
+            ),
+            Material(
+              color: Colors.white,
+              elevation: 6,
+              shadowColor: Marca.tinta.withValues(alpha: 0.25),
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.all(Espacio.l),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: !state.published || receipt != null || _sending
+                          ? null
+                          : () => _submit(instrument),
+                      child: Text(
+                        _sending
+                            ? 'Enviando…'
+                            : receipt != null
+                            ? 'Respuesta enviada'
+                            : state.published
+                            ? 'Enviar respuestas'
+                            : 'Envío pendiente de aprobación',
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            FilledButton(
-              onPressed: !state.published || receipt != null || _sending
-                  ? null
-                  : () => _submit(instrument),
-              child: Text(
-                _sending
-                    ? 'Enviando…'
-                    : state.published
-                    ? 'Enviar respuestas'
-                    : 'Envío pendiente de aprobación',
-              ),
-            ),
-            const SizedBox(height: 16),
-            TextButton(
-              onPressed: _reload,
-              child: const Text('Actualizar estado'),
             ),
           ],
         );
@@ -316,22 +456,12 @@ class _ParticipaPageState extends State<ParticipaPage> {
     ),
   );
 
-  Widget _notice(String title, String body) => Card(
-    color: const Color(0xFFFFF5D2),
-    elevation: 0,
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(fontWeight: FontWeight.bold, color: _blue),
-          ),
-          const SizedBox(height: 6),
-          Text(body),
-        ],
-      ),
-    ),
+  Widget _notice(
+    String title,
+    String body, {
+    TipoAviso tipo = TipoAviso.error,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: Espacio.l),
+    child: AvisoEnLinea(tipo: tipo, titulo: title, mensaje: body),
   );
 }
