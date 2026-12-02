@@ -111,12 +111,14 @@ void main() {
     expect(find.textContaining('La cuota de IA'), findsNothing);
   });
 
-  testWidgets('privacidad relevante visible antes de enviar y panel accesible', (tester) async {
+  testWidgets('el aviso de privacidad vive en su panel, sin texto fijo bajo el campo', (tester) async {
     await tester.pumpWidget(MaterialApp(home: PreguntasPage(invoke: (_, _) async => legacy())));
-    expect(find.textContaining('puede usarlo para mejorar sus productos'), findsOneWidget);
-    expect(find.textContaining('No incluyas datos personales'), findsOneWidget);
+    expect(find.textContaining('puede usarlo para mejorar sus productos'), findsNothing);
+    expect(find.text('Privacidad de la consulta'), findsOneWidget);
     await tester.tap(find.text('Privacidad de la consulta'));
     await tester.pumpAndSettle();
+    expect(find.textContaining('puede usarlo para mejorar sus productos'), findsOneWidget);
+    expect(find.textContaining('No incluyas datos personales'), findsOneWidget);
     expect(find.textContaining('se conserva solo en memoria'), findsOneWidget);
     await tester.tap(find.byTooltip('Cerrar'));
     await tester.pumpAndSettle();
@@ -279,6 +281,9 @@ void main() {
       calls++;
       return legacy();
     })));
+    // El logo grande empuja las sugerencias; la bienvenida se desplaza.
+    await tester.ensureVisible(find.text('¿Qué datos hay de salud?'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('¿Qué datos hay de salud?'));
     await tester.pumpAndSettle();
     expect(calls, 0);

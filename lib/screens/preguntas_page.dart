@@ -358,8 +358,13 @@ class _PreguntasPageState extends State<PreguntasPage> with WidgetsBindingObserv
       child: ConstrainedBox(constraints: BoxConstraints(minHeight: bounds.maxHeight),
         child: Padding(padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisAlignment: MainAxisAlignment.center, children: [
-            const Align(alignment: Alignment.centerLeft, child: LogoJcv(alto: 58)),
-            const SizedBox(height: 18),
+            // Logo grande y centrado: ocupa casi todo el ancho disponible.
+            Center(child: FractionallySizedBox(widthFactor: 0.92,
+              child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 440),
+                child: Image.asset('assets/images/logo_jaliscocomovamos.png',
+                  fit: BoxFit.contain,
+                  semanticLabel: 'Jalisco Cómo Vamos, observatorio ciudadano')))),
+            const SizedBox(height: 24),
             Text('Juventudes 2026 · Total AMG', style: estilo(14, color: primary).copyWith(height: 1.5)),
             const SizedBox(height: 28),
             Semantics(header: true, child: Text('Entiende tu entorno.\nPregunta a los datos.',
@@ -499,9 +504,6 @@ class _PreguntasPageState extends State<PreguntasPage> with WidgetsBindingObserv
         if (chat.draft.characters.length >= 400 || chat.validation != null)
           Align(alignment: Alignment.centerRight, child: Text(chat.validation ?? '${chat.draft.characters.length}/500',
               style: const TextStyle(fontSize: 14, height: 1.4))),
-        if (!_compact)
-          Padding(padding: const EdgeInsets.only(top: 8, left: 8, right: 8),
-            child: Text(_privacy, style: estilo(12, color: Marca.secundario))),
         Align(alignment: Alignment.centerLeft, child: TextButton(
           style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
           onPressed: () async {
