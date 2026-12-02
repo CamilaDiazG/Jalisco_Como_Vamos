@@ -26,6 +26,17 @@ class DimensionContenido extends StatefulWidget {
 }
 
 class _DimensionContenidoState extends State<DimensionContenido> {
+  static const _nombresDimension = <String, String>{
+    'bienestar_subjetivo': 'Bienestar subjetivo',
+    'educacion_trabajo': 'Educación y trabajo',
+    'salud': 'Salud',
+    'seguridad': 'Seguridad',
+    'tiempo_libre': 'Tiempo libre',
+    'hogar_familia': 'Hogar y familia',
+    'comunidad': 'Comunidad',
+    'transporte': 'Transporte',
+  };
+
   late Future<List<DimensionDetalle>> _consulta;
   VistaDistribucion _vista = VistaDistribucion.barras;
 
@@ -35,14 +46,35 @@ class _DimensionContenidoState extends State<DimensionContenido> {
     _consulta = _cargar();
   }
 
-  Future<List<DimensionDetalle>> _cargar() => Future.wait(
-    (widget.fuente == 'COMPARAR' ? ['AMG', 'TEC'] : [widget.fuente]).map(
-          (fuente) => widget.api.dimension(
+  String _nombreVisible(DimensionDetalle detalle) =>
+      _nombresDimension[detalle.nombre] ?? detalle.nombre;
+
+  Future<DimensionDetalle> _consultarFuente(String fuente) async {
+    try {
+      return await widget.api.dimension(
         dimension: widget.dimension,
         fuente: fuente,
         municipio: widget.municipio,
         grupoEdad: widget.grupoEdad,
-      ),
+      );
+    } on PostgrestException catch (error) {
+      if (fuente == 'TEC' &&
+          widget.fuente == 'COMPARAR' &&
+          (error.code == 'PGRST202' || error.code == '42883')) {
+        return DimensionDetalle(
+          id: widget.dimension,
+          nombre: _nombresDimension[widget.dimension] ?? widget.dimension,
+          fuente: 'TEC',
+          preguntas: const [],
+        );
+      }
+      rethrow;
+    }
+  }
+
+  Future<List<DimensionDetalle>> _cargar() => Future.wait(
+    (widget.fuente == 'COMPARAR' ? ['AMG', 'TEC'] : [widget.fuente]).map(
+      _consultarFuente,
     ),
   );
 
@@ -102,7 +134,7 @@ class _DimensionContenidoState extends State<DimensionContenido> {
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: Text(
-                '${detalle.nombre} · ${detalle.fuente == 'TEC' ? 'Tec' : 'AMG'}',
+                '${_nombreVisible(detalle)} · ${detalle.fuente == 'TEC' ? 'Tec' : 'AMG'}',
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
                   color: Theme.of(context).colorScheme.primary,
                   fontWeight: FontWeight.w600,
@@ -113,7 +145,7 @@ class _DimensionContenidoState extends State<DimensionContenido> {
                 detalle.preguntas.every((p) => p.estado == 'sin_datos'))
               _Mensaje(
                 titulo: detalle.fuente == 'TEC'
-                    ? 'Todavía no hay datos Tec de ${detalle.nombre}'
+                    ? 'Todavía no hay datos Tec de ${_nombreVisible(detalle)}'
                     : 'Sin respuestas para esta selección',
                 texto: 'Prueba con otros filtros o consulta los resultados del AMG.',
               )

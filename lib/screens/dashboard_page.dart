@@ -357,13 +357,37 @@ class _DashboardPageState extends State<DashboardPage> {
         ? null
         : catalogos.codigoEdad(filtros.edad);
 
-    Future<Indicadores> consultar(String fuente) async => Indicadores(
-      await _api.resumen(
-        fuente: fuente,
-        municipio: null,
-        grupoEdad: grupoEdad,
-      ),
-    );
+    Future<Indicadores> consultar(String fuente) async {
+      try {
+        return Indicadores(
+          await _api.resumen(
+            fuente: fuente,
+            municipio: null,
+            grupoEdad: grupoEdad,
+          ),
+        );
+      } on PostgrestException catch (error) {
+        if (fuente == 'TEC' &&
+            (error.code == 'PGRST202' || error.code == '42883')) {
+          return Indicadores([
+            for (final id in ['satisfaccion_vida', 'felicidad', 'salud_mental'])
+              IndicadorJcv(
+                indicador: id,
+                variable: id,
+                etiquetaPositiva: '',
+                porcentaje: null,
+                nMuestra: 0,
+                nValidas: 0,
+                porcentajeSinRespuesta: null,
+                estado: 'sin_datos',
+                ponderado: false,
+                fuente: 'TEC',
+              ),
+          ]);
+        }
+        rethrow;
+      }
+    }
     if (filtros.fuente == Fuente.comparar) {
       final resultados = await Future.wait([
         consultar('AMG'),

@@ -54,3 +54,5 @@ app.*.map.json
 !.env.example
 evals/results/
 jcvevals/evals/results/
+node_modules/
+supabase/.temp/
