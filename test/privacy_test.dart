@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jalisco_como_vamos/screens/dashboard_page.dart';
 import 'package:jalisco_como_vamos/data/jcv_api.dart';
 import 'package:jalisco_como_vamos/screens/dimension_contenido.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class _Api implements JcvApi {
   @override
@@ -18,6 +19,47 @@ class _Api implements JcvApi {
         versionMetodologia: '1', denominador: 'Total', categorias: []),
     ],
   );
+}
+
+class _ApiTecFaltante implements JcvApi {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+
+  @override
+  Future<DimensionDetalle> dimension({String dimension = 'educacion_trabajo',
+    String fuente = 'AMG', int? municipio, int? grupoEdad}) async {
+    if (fuente == 'TEC') {
+      throw const PostgrestException(message: 'Not found', code: 'PGRST202');
+    }
+    return DimensionDetalle(
+      id: dimension,
+      nombre: 'Educación y trabajo',
+      fuente: 'AMG',
+      preguntas: const [
+        PreguntaDistribucion(
+          variable: 'Q_17',
+          titulo: 'Importancia de la educación superior',
+          textoOriginal: '',
+          estado: 'ok',
+          nMuestra: 500,
+          nValidas: 500,
+          minimoValidas: 30,
+          fuente: 'AMG',
+          ponderado: true,
+          versionMetodologia: '1',
+          denominador: 'Total',
+          categorias: [
+            CategoriaDistribucion(
+              codigo: 5,
+              etiqueta: 'Total importancia',
+              esAusencia: false,
+              porcentaje: 60,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
 }
 
 Indicadores resumen(String estado, double? valor) => Indicadores([
@@ -61,5 +103,18 @@ void main() {
   testWidgets('conserva conteo de resultados publicables', (tester) async {
     await tester.pumpWidget(MaterialApp(home: NotaDatos(indicadores: resumen('ok', 50))));
     expect(find.textContaining('123 cuestionarios'), findsOneWidget);
+  });
+  testWidgets('COMPARAR conserva AMG aunque falte RPC Tec y formatea nombre', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(
+      child: DimensionContenido(
+        api: _ApiTecFaltante(),
+        dimension: 'educacion_trabajo',
+        fuente: 'COMPARAR',
+      ),
+    ))));
+    await tester.pumpAndSettle();
+    expect(find.text('Educación y trabajo · AMG'), findsOneWidget);
+    expect(find.text('Educación y trabajo · Tec'), findsOneWidget);
+    expect(find.text('Todavía no hay datos Tec de Educación y trabajo'), findsOneWidget);
   });
 }

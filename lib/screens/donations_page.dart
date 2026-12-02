@@ -20,7 +20,7 @@ class DonationsPage extends StatefulWidget {
 }
 
 class _DonationsPageState extends State<DonationsPage> {
-  late final String _stripeKey =
+  late String _stripeKey =
       widget.stripeKey ??
       const String.fromEnvironment('STRIPE_PUBLISHABLE_KEY');
   late final DonationsApi _api =
@@ -31,6 +31,25 @@ class _DonationsPageState extends State<DonationsPage> {
   bool _busy = false;
   String? _notice;
   late Future<List<DonationRecord>> _history = _api.history();
+
+  @override
+  void initState() {
+    super.initState();
+    if (_stripeKey.isEmpty) {
+      _loadStripeKey();
+    }
+  }
+
+  Future<void> _loadStripeKey() async {
+    try {
+      final key = await _api.publishableKey();
+      if (mounted && key != null && key.startsWith('pk_test_')) {
+        setState(() => _stripeKey = key);
+      }
+    } catch (_) {
+      // Se mantiene el aviso de configuración pendiente si no está disponible.
+    }
+  }
 
   @override
   void dispose() {
@@ -72,8 +91,9 @@ class _DonationsPageState extends State<DonationsPage> {
           merchantDisplayName: 'Jalisco Cómo Vamos',
           paymentIntentClientSecret: clientSecret,
           returnURL: 'jcvstripe://redirect',
-          googlePay: PaymentSheetGooglePay(
+          googlePay: const PaymentSheetGooglePay(
             merchantCountryCode: 'MX',
+            currencyCode: 'MXN',
             testEnv: true,
           ),
         ),
@@ -93,15 +113,29 @@ class _DonationsPageState extends State<DonationsPage> {
             : 'Pago enviado. La confirmación está pendiente; consulta el estado en tu historial.',
       );
     } on StripeException {
-      if (mounted)
+      if (mounted) {
         setState(
-          () => _notice = 'El pago se canceló o no se completó. Revisa el historial antes de volver a intentar.',
+          () => _notice =
+              'El pago se canceló o no se completó. Revisa el historial antes de volver a intentar.',
         );
+      }
+    } on FunctionException catch (error) {
+      if (mounted) {
+        setState(
+          () => _notice = error.status == 401
+              ? 'Tu sesión expiró. Vuelve a iniciar sesión para continuar.'
+              : error.status == 503
+              ? 'El servicio de donativos no está configurado o disponible en este momento.'
+              : 'No se pudo preparar el donativo. Revisa el historial antes de intentar de nuevo.',
+        );
+      }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(
-          () => _notice = 'No se pudo completar la operación. Revisa el historial antes de intentar de nuevo.',
+          () => _notice =
+              'No se pudo completar la operación. Revisa el historial antes de intentar de nuevo.',
         );
+      }
     } finally {
       if (mounted) {
         setState(() {

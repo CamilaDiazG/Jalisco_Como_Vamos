@@ -6,10 +6,16 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 // Cuenta las llamadas a create-donation-intent sin red.
 class FakeDonationsApi implements DonationsApi {
+  FakeDonationsApi({this.remoteKey});
+
+  final String? remoteKey;
   int intentos = 0;
 
   @override
   SupabaseClient get client => throw UnimplementedError();
+
+  @override
+  Future<String?> publishableKey() async => remoteKey;
 
   @override
   Future<String> createIntent({
@@ -28,12 +34,16 @@ class FakeDonationsApi implements DonationsApi {
   Future<List<DonationRecord>> history() async => const [];
 }
 
-Future<FakeDonationsApi> abrir(WidgetTester tester, {String stripeKey = 'pk_test_x'}) async {
+Future<FakeDonationsApi> abrir(
+  WidgetTester tester, {
+  String stripeKey = 'pk_test_x',
+  String? remoteKey,
+}) async {
   // Pantalla alta: el ListView no construye lo que queda fuera de vista.
   tester.view.physicalSize = const Size(1080, 4000);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final api = FakeDonationsApi();
+  final api = FakeDonationsApi(remoteKey: remoteKey);
   await tester.pumpWidget(
     MaterialApp(home: DonationsPage(api: api, stripeKey: stripeKey)),
   );
@@ -66,6 +76,11 @@ void main() {
     await donar(tester, '200');
     expect(find.text('Donativos de prueba no configurados todavía.'), findsOneWidget);
     expect(api.intentos, 0);
+  });
+
+  testWidgets('carga clave pk_test_ remota cuando falta dart-define', (tester) async {
+    await abrir(tester, stripeKey: '', remoteKey: 'pk_test_from_backend');
+    expect(find.textContaining('no se realizará ningún cobro'), findsNothing);
   });
 
   testWidgets('historial vacío se explica', (tester) async {

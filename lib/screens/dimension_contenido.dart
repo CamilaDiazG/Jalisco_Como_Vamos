@@ -28,6 +28,17 @@ class DimensionContenido extends StatefulWidget {
 }
 
 class _DimensionContenidoState extends State<DimensionContenido> {
+  static const _nombresDimension = <String, String>{
+    'bienestar_subjetivo': 'Bienestar subjetivo',
+    'educacion_trabajo': 'Educación y trabajo',
+    'salud': 'Salud',
+    'seguridad': 'Seguridad',
+    'tiempo_libre': 'Tiempo libre',
+    'hogar_familia': 'Hogar y familia',
+    'comunidad': 'Comunidad',
+    'transporte': 'Transporte',
+  };
+
   late Future<List<DimensionDetalle>> _consulta;
 
   @override
@@ -36,14 +47,35 @@ class _DimensionContenidoState extends State<DimensionContenido> {
     _consulta = _cargar();
   }
 
-  Future<List<DimensionDetalle>> _cargar() => Future.wait(
-    (widget.fuente == 'COMPARAR' ? ['AMG', 'TEC'] : [widget.fuente]).map(
-      (fuente) => widget.api.dimension(
+  String _nombreVisible(DimensionDetalle detalle) =>
+      _nombresDimension[detalle.nombre] ?? detalle.nombre;
+
+  Future<DimensionDetalle> _consultarFuente(String fuente) async {
+    try {
+      return await widget.api.dimension(
         dimension: widget.dimension,
         fuente: fuente,
         municipio: widget.municipio,
         grupoEdad: widget.grupoEdad,
-      ),
+      );
+    } on PostgrestException catch (error) {
+      if (fuente == 'TEC' &&
+          widget.fuente == 'COMPARAR' &&
+          (error.code == 'PGRST202' || error.code == '42883')) {
+        return DimensionDetalle(
+          id: widget.dimension,
+          nombre: _nombresDimension[widget.dimension] ?? widget.dimension,
+          fuente: 'TEC',
+          preguntas: const [],
+        );
+      }
+      rethrow;
+    }
+  }
+
+  Future<List<DimensionDetalle>> _cargar() => Future.wait(
+    (widget.fuente == 'COMPARAR' ? ['AMG', 'TEC'] : [widget.fuente]).map(
+      _consultarFuente,
     ),
   );
 
@@ -109,7 +141,7 @@ class _DimensionContenidoState extends State<DimensionContenido> {
             Padding(
               padding: const EdgeInsets.only(bottom: Espacio.m),
               child: Text(
-                '${detalle.nombre} · ${detalle.fuente == 'TEC' ? 'Tec' : 'AMG'}',
+                '${_nombreVisible(detalle)} · ${detalle.fuente == 'TEC' ? 'Tec' : 'AMG'}',
                 style: estilo(
                   14,
                   peso: FontWeight.w700,
@@ -127,7 +159,7 @@ class _DimensionContenidoState extends State<DimensionContenido> {
                   tipo: TipoAviso.info,
                   icono: Icons.hourglass_empty,
                   titulo: detalle.fuente == 'TEC'
-                      ? 'Todavía no hay datos Tec de ${detalle.nombre}'
+                      ? 'Todavía no hay datos Tec de ${_nombreVisible(detalle)}'
                       : 'Sin respuestas para esta selección',
                   mensaje: detalle.fuente == 'TEC'
                       ? 'Aparecerán cuando existan respuestas de la encuesta Tec.'

@@ -153,7 +153,6 @@ class _DashboardPageState extends State<DashboardPage> {
         return null;
       }
     }
-
     if (filtros.fuente == Fuente.comparar) {
       final resultados = await Future.wait([consultar('AMG'), consultarTec()]);
       return ResumenEncuesta(amg: resultados[0], tec: resultados[1]);
