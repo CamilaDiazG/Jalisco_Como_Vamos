@@ -90,7 +90,6 @@ class TecSurveyApi {
   final SupabaseClient client;
 
   Future<TecInstrument?> activeInstrument() async {
-    if (client.auth.currentSession == null) return null;
     final data = await client.rpc('jcv_tec_active_instrument');
     return data == null
         ? null

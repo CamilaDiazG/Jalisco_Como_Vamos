@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../auth/aviso_privacidad.dart';
+import '../auth/login_page.dart';
 import '../auth/mensajes_auth.dart';
 import '../ui/componentes.dart';
 import '../ui/tema.dart';
@@ -226,10 +227,106 @@ class _AccountPageState extends State<AccountPage> {
     onTap: alPulsar,
   );
 
+  Future<void> _abrirLogin() async {
+    await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute<bool>(builder: (_) => const LoginPage()));
+    if (mounted) {
+      setState(() {
+        _error = null;
+        _message = null;
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = _client.auth.currentUser;
-    final correo = user?.email ?? 'Sin correo disponible';
+    if (user == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Cuenta')),
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(
+                Espacio.xl,
+                Espacio.s,
+                Espacio.xl,
+                Espacio.xxl,
+              ),
+              children: [
+                Row(
+                  children: [
+                    const CircleAvatar(
+                      radius: 28,
+                      backgroundColor: Marca.azulClaro,
+                      child: Icon(
+                        Icons.person_outline,
+                        size: 28,
+                        color: Marca.azul,
+                      ),
+                    ),
+                    const SizedBox(width: Espacio.l),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Consulta abierta',
+                            style: estilo(18, peso: FontWeight.w800),
+                          ),
+                          const SizedBox(height: Espacio.xs),
+                          Text(
+                            'Puedes ver y comparar todos los datos sin iniciar sesión.',
+                            style: estilo(14, color: Marca.secundario),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: Espacio.xl),
+                const AvisoEnLinea(
+                  tipo: TipoAviso.info,
+                  titulo: '¿Quieres responder la encuesta Tec?',
+                  mensaje:
+                      'Solo necesitas una cuenta con correo institucional @tec.mx verificado para enviar la encuesta, consultar con IA o registrar donativos.',
+                ),
+                const SizedBox(height: Espacio.l),
+                FilledButton(
+                  onPressed: _busy ? null : _abrirLogin,
+                  child: const Text('Iniciar sesión o crear cuenta Tec'),
+                ),
+                if (_error != null) ...[
+                  const SizedBox(height: Espacio.l),
+                  AvisoEnLinea(titulo: _error!, icono: Icons.error_outline),
+                ],
+                if (_message != null) ...[
+                  const SizedBox(height: Espacio.l),
+                  AvisoEnLinea(tipo: TipoAviso.exito, titulo: _message!),
+                ],
+                _seccion('Tus datos y permisos'),
+                _fila(
+                  icono: Icons.mic_off_outlined,
+                  titulo: 'Retirar permiso del micrófono',
+                  detalle: 'Abre los ajustes de Android',
+                  alPulsar: _busy ? null : _withdrawMicrophone,
+                ),
+                _fila(
+                  icono: Icons.privacy_tip_outlined,
+                  titulo: 'Aviso de privacidad',
+                  alPulsar: () => mostrarAvisoPrivacidad(context),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final correo = user.email ?? 'Sin correo disponible';
+    final verificado = user.emailConfirmedAt != null;
     return Scaffold(
       appBar: AppBar(title: const Text('Tu cuenta')),
       body: Center(
@@ -263,7 +360,9 @@ class _AccountPageState extends State<AccountPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Correo de tu cuenta',
+                          verificado
+                              ? 'Correo verificado'
+                              : 'Correo pendiente de verificación',
                           style: estilo(13, color: Marca.secundario),
                         ),
                         SelectableText(

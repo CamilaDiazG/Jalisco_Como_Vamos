@@ -3,10 +3,19 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
+import '../auth/login_page.dart';
 import '../data/tec_survey_api.dart';
 import '../ui/componentes.dart';
 import '../ui/tema.dart';
 import 'tec_results_page.dart';
+
+bool _esCorreoTec(String? email) {
+  final correo = email?.trim().toLowerCase() ?? '';
+  final partes = correo.split('@');
+  if (partes.length != 2) return false;
+  final dominio = partes[1];
+  return dominio == 'tec.mx' || dominio.endsWith('.tec.mx');
+}
 
 class ParticipaPage extends StatefulWidget {
   const ParticipaPage({super.key});
@@ -64,6 +73,20 @@ class _ParticipaPageState extends State<ParticipaPage> {
     _error = null;
     _load = _loadInstrument();
   });
+
+  Future<void> _abrirLogin() async {
+    final entro = await Navigator.of(
+      context,
+    ).push<bool>(MaterialPageRoute<bool>(builder: (_) => const LoginPage()));
+    if (!mounted) return;
+    if (entro == true || Supabase.instance.client.auth.currentSession != null) {
+      // Mantiene las respuestas ya capturadas y recarga el recibo de la cuenta.
+      setState(() {
+        _error = null;
+        _load = _loadInstrument();
+      });
+    }
+  }
 
   Future<void> _submit(TecInstrument instrument) async {
     if (_sending) return;
@@ -202,6 +225,10 @@ class _ParticipaPageState extends State<ParticipaPage> {
         final state = snapshot.data!;
         final instrument = state.instrument;
         final receipt = _receipt ?? state.receipt;
+        final user = Supabase.instance.client.auth.currentUser;
+        final loggedIn = user != null;
+        final isTec = _esCorreoTec(user?.email);
+        final verified = user?.emailConfirmedAt != null;
         final total = instrument.questions.length;
         final answered = instrument.questions
             .where((q) => _answers.containsKey(q.id))
@@ -241,6 +268,36 @@ class _ParticipaPageState extends State<ParticipaPage> {
                           '¡Gracias por participar!',
                           'Tu envío se recibió. Folio: $receipt. No puedes enviar otra respuesta con esta cuenta.',
                           tipo: TipoAviso.exito,
+                        ),
+                      if (state.published && receipt == null && !loggedIn) ...[
+                        _notice(
+                          'Correo institucional Tec verificado requerido para enviar',
+                          'Puedes ver los resultados y revisar las preguntas sin iniciar sesión. Para enviar tus respuestas inicia sesión o crea una cuenta @tec.mx verificada.',
+                          tipo: TipoAviso.info,
+                        ),
+                        FilledButton.icon(
+                          onPressed: _abrirLogin,
+                          icon: const Icon(Icons.login),
+                          label: const Text('Iniciar sesión o crear cuenta Tec'),
+                        ),
+                        const SizedBox(height: Espacio.m),
+                      ] else if (state.published &&
+                          receipt == null &&
+                          loggedIn &&
+                          !isTec)
+                        _notice(
+                          'Se requiere correo institucional Tec',
+                          'Tu sesión actual (${user.email ?? ''}) no pertenece a @tec.mx. Inicia sesión con tu correo institucional Tec para enviar la encuesta.',
+                          tipo: TipoAviso.info,
+                        )
+                      else if (state.published &&
+                          receipt == null &&
+                          loggedIn &&
+                          !verified)
+                        _notice(
+                          'Verifica tu correo Tec',
+                          'Confirma el enlace enviado a ${user.email ?? 'tu correo Tec'} antes de enviar tus respuestas.',
+                          tipo: TipoAviso.info,
                         ),
                       OutlinedButton.icon(
                         onPressed: () => Navigator.push(
@@ -372,15 +429,19 @@ class _ParticipaPageState extends State<ParticipaPage> {
                     child: FilledButton(
                       onPressed: !state.published || receipt != null || _sending
                           ? null
+                          : !loggedIn
+                          ? _abrirLogin
                           : () => _submit(instrument),
                       child: Text(
                         _sending
                             ? 'Enviando…'
                             : receipt != null
                             ? 'Respuesta enviada'
-                            : state.published
-                            ? 'Enviar respuestas'
-                            : 'Encuesta no disponible',
+                            : !state.published
+                            ? 'Encuesta no disponible'
+                            : !loggedIn
+                            ? 'Iniciar sesión con correo Tec'
+                            : 'Enviar respuestas',
                       ),
                     ),
                   ),

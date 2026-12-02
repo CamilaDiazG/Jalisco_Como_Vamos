@@ -55,7 +55,9 @@ class _LoginPageState extends State<LoginPage> {
         );
       } else {
         _password.clear();
-        // AuthGate recibe el evento de sesión y cambia de pantalla.
+        if (Navigator.of(context).canPop()) {
+          Navigator.of(context).pop(true);
+        }
       }
     } on AuthException catch (error) {
       if (!mounted) return;
@@ -74,10 +76,10 @@ class _LoginPageState extends State<LoginPage> {
     contenido: (_) => _RecuperarContrasena(correoInicial: _correo.text.trim()),
   );
 
-  void _solicitarAcceso() => mostrarPanel<void>(
+  void _crearCuentaTec() => mostrarPanel<void>(
     context,
-    titulo: 'Solicitar acceso',
-    contenido: (_) => const _SolicitarAcceso(),
+    titulo: 'Crear cuenta Tec',
+    contenido: (_) => const _RegistroTec(),
   );
 
   Widget _avisoError() {
@@ -98,7 +100,9 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
+    final puedeVolver = Navigator.of(context).canPop();
     return Scaffold(
+      appBar: puedeVolver ? AppBar(title: const Text('Iniciar sesión')) : null,
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) => SingleChildScrollView(
@@ -119,19 +123,24 @@ class _LoginPageState extends State<LoginPage> {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const SizedBox(height: Espacio.xl),
+                            SizedBox(height: puedeVolver ? Espacio.m : Espacio.xl),
                             const Align(
                               alignment: Alignment.centerLeft,
                               child: LogoJcv(alto: 44),
                             ),
-                            const SizedBox(height: Espacio.xxl + Espacio.s),
+                            SizedBox(
+                              height: puedeVolver
+                                  ? Espacio.xl
+                                  : Espacio.xxl + Espacio.s,
+                            ),
                             Text(
-                              'Te damos la bienvenida',
+                              'Inicia sesión',
                               style: estilo(32, peso: FontWeight.w800),
                             ),
                             const SizedBox(height: Espacio.s),
                             Text(
-                              'Inicia sesión para consultar los resultados de la encuesta.',
+                              'No necesitas cuenta para ver ni comparar los datos. '
+                              'Inicia sesión para responder la encuesta Tec, consultar con IA o donar.',
                               style: estilo(15, color: Marca.secundario),
                             ),
                             const SizedBox(height: Espacio.xl),
@@ -256,12 +265,12 @@ class _LoginPageState extends State<LoginPage> {
                               crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
                                 Text(
-                                  '¿No tienes acceso?',
+                                  '¿Eres del Tec y quieres participar?',
                                   style: estilo(14, color: Marca.secundario),
                                 ),
                                 TextButton(
-                                  onPressed: _ocupado ? null : _solicitarAcceso,
-                                  child: const Text('Solicitar acceso'),
+                                  onPressed: _ocupado ? null : _crearCuentaTec,
+                                  child: const Text('Crear cuenta Tec'),
                                 ),
                               ],
                             ),
@@ -400,49 +409,6 @@ class _RecuperarContrasenaState extends State<_RecuperarContrasena> {
   }
 }
 
-class _SolicitarAcceso extends StatefulWidget {
-  const _SolicitarAcceso();
-
-  @override
-  State<_SolicitarAcceso> createState() => _SolicitarAccesoState();
-}
-
-class _SolicitarAccesoState extends State<_SolicitarAcceso> {
-  bool _registroTec = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedSize(
-      duration: Movimiento.medio,
-      curve: Movimiento.entrada,
-      alignment: Alignment.topCenter,
-      child: _registroTec
-          ? const _RegistroTec()
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'El acceso a los resultados es para personas autorizadas por '
-                  'Jalisco Cómo Vamos. Pídeselo al equipo de Jalisco Cómo Vamos '
-                  'que te invitó a usar la app.',
-                  style: estilo(15, color: Marca.secundario),
-                ),
-                const SizedBox(height: Espacio.xl),
-                Text(
-                  '¿Eres del Tec y quieres participar en la encuesta?',
-                  style: estilo(15, peso: FontWeight.w700),
-                ),
-                const SizedBox(height: Espacio.s),
-                OutlinedButton(
-                  onPressed: () => setState(() => _registroTec = true),
-                  child: const Text('Crear cuenta con mi correo Tec'),
-                ),
-              ],
-            ),
-    );
-  }
-}
-
 class _RegistroTec extends StatefulWidget {
   const _RegistroTec();
 
@@ -481,8 +447,9 @@ class _RegistroTecState extends State<_RegistroTec> {
     } on AuthException catch (error) {
       if (mounted) setState(() => _error = mensajeAuth(error));
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() => _error = 'No se pudo registrar. Revisa tu conexión.');
+      }
     } finally {
       if (mounted) setState(() => _ocupado = false);
     }
@@ -498,8 +465,8 @@ class _RegistroTecState extends State<_RegistroTec> {
             tipo: TipoAviso.exito,
             titulo: 'Revisa tu correo Tec',
             mensaje:
-                'Confirma la cuenta antes de participar. La encuesta se '
-                'habilitará cuando el instrumento esté aprobado.',
+                'Te enviamos un enlace de verificación. Confirma tu correo '
+                'antes de iniciar sesión y enviar la encuesta.',
           ),
           const SizedBox(height: Espacio.xl),
           FilledButton(
@@ -515,7 +482,7 @@ class _RegistroTecState extends State<_RegistroTec> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Esta cuenta sirve para participar en la encuesta Tec. No da acceso a los resultados.',
+            'Usa tu correo institucional @tec.mx para verificar tu cuenta y responder la encuesta de bienestar Tec.',
             style: estilo(15, color: Marca.secundario),
           ),
           const SizedBox(height: Espacio.l),

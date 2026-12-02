@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../auth/login_page.dart';
 import '../data/ask_conversation.dart';
 import '../ui/componentes.dart';
 import '../ui/tema.dart';
@@ -295,11 +296,23 @@ class _PreguntasPageState extends State<PreguntasPage> with WidgetsBindingObserv
     super.dispose();
   }
 
+  bool get _requiereSesion {
+    if (widget.invoke != null || widget.controller != null) return false;
+    try {
+      return Supabase.instance.client.auth.currentSession == null;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> _signIn() async {
     if (widget.onSignIn != null) {
       widget.onSignIn!();
     } else if (widget.invoke == null && widget.controller == null) {
-      await Supabase.instance.client.auth.signOut(scope: SignOutScope.local);
+      await Navigator.of(
+        context,
+      ).push<bool>(MaterialPageRoute<bool>(builder: (_) => const LoginPage()));
+      if (mounted) setState(() {});
     }
   }
 
@@ -370,6 +383,21 @@ class _PreguntasPageState extends State<PreguntasPage> with WidgetsBindingObserv
             const SizedBox(height: 28),
             Semantics(header: true, child: Text('Entiende tu entorno.\nPregunta a los datos.',
               style: estilo(28, peso: FontWeight.w800, color: primary).copyWith(height: 1.2))),
+            if (_requiereSesion) ...[
+              const SizedBox(height: 20),
+              const AvisoEnLinea(
+                tipo: TipoAviso.info,
+                titulo: 'Inicia sesión para consultar con IA',
+                mensaje:
+                    'Ver y comparar los datos es libre. Para hacer preguntas con IA, inicia sesión con tu cuenta.',
+              ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: _signIn,
+                icon: const Icon(Icons.login),
+                label: const Text('Iniciar sesión'),
+              ),
+            ],
             const SizedBox(height: 28),
             _suggestion('¿Cómo está la felicidad?'),
             const Divider(height: 1, color: Marca.borde),

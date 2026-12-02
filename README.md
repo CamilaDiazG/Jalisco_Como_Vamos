@@ -2,7 +2,7 @@
 
 Aplicación móvil para Android desarrollada en **Flutter y Dart** para consultar los resultados de la **Encuesta de Bienestar de Jóvenes del Área Metropolitana de Guadalajara (AMG 2026)**, participar en la **encuesta breve de la comunidad Tec**, realizar **consultas en lenguaje natural con IA y voz** y apoyar al observatorio mediante **donativos de prueba con Stripe**.
 
-Toda la arquitectura sigue un principio de **privacidad por diseño**: las respuestas individuales viven en un esquema privado de PostgreSQL (`jcv_private`), la app solo consume agregados o envía respuestas mediante funciones RPC autenticadas, y cualquier subgrupo con menos de **30 respuestas válidas** se suprime tanto en servidor como en el cliente.
+Toda la arquitectura sigue un principio de **privacidad por diseño**: las respuestas individuales viven en un esquema privado de PostgreSQL (`jcv_private`), cualquier persona puede explorar y comparar agregados estadísticos sin iniciar sesión, el envío de la encuesta Tec exige una cuenta institucional `@tec.mx` verificada y cualquier subgrupo con menos de **30 respuestas válidas** se suprime tanto en servidor como en el cliente.
 
 > Guías complementarias del repositorio: [DEMO_HOY.md](DEMO_HOY.md) (recorrido operativo), [ASK.md](ASK.md) (arquitectura y contrato de IA) y [docs/TEC_ENCUESTA.md](docs/TEC_ENCUESTA.md) (diseño metodológico de la encuesta Tec).
 
@@ -12,13 +12,13 @@ Toda la arquitectura sigue un principio de **privacidad por diseño**: las respu
 
 | Funcionalidad | Estado | Descripción y alcance |
 | --- | --- | --- |
-| **Autenticación y cuenta** | Implementado | Login/registro institucional `@tec.mx` (`*.tec.mx`), recuperación de contraseña, aviso de privacidad, cierre de sesión y eliminación completa de cuenta (`delete-account`). |
+| **Acceso abierto y cuenta Tec** | Implementado | Consulta y comparación abiertas sin inicio de sesión; login/registro institucional `@tec.mx` (`*.tec.mx`) verificado para enviar la encuesta Tec, consultar con IA o donar; recuperación de contraseña, aviso de privacidad y eliminación de cuenta (`delete-account`). |
 | **Inicio (Bienestar subjetivo)** | Implementado | Indicadores reales AMG (satisfacción con la vida, felicidad, salud mental), filtros por fuente y grupo de edad, y comparación descriptiva AMG vs. Tec. |
 | **Ocho dimensiones** | Implementado | *Bienestar subjetivo, Educación y trabajo, Salud, Seguridad, Tiempo libre, Hogar y familia, Comunidad y Transporte* con gráficas de barras/dona/puntos y ficha metodológica. |
-| **Participa (Encuesta Tec)** | Implementado | Cuestionario de 14 preguntas (`jcv_tec_bienestar_breve`), consentimiento informado, barra de avance, folio único, validación en servidor y vista comparativa en `Resultados Tec y AMG`. |
+| **Participa (Encuesta Tec)** | Implementado | Cuestionario de 14 preguntas (`jcv_tec_bienestar_breve`), consentimiento informado, barra de avance, folio único, validación en servidor (correo `@tec.mx` verificado y edad 18–29) y vista comparativa en `Resultados Tec y AMG`. |
 | **Pregúntale a los datos (IA + voz)** | Implementado | Chat conectado a Edge Function `ask` (`gemini-3.5-flash-lite`), dictado por micrófono editable (`speech_to_text`), citas verificadas contra el backend, abstención segura y límite por usuario. |
 | **Apoya (Donativos Stripe)** | Implementado | `PaymentSheet` en modo de prueba (`sk_test_` / `pk_test_`), Google Pay MXN, montos de \$20 a \$10,000 MXN, idempotencia por `attemptId`, historial y webhook de confirmación. |
-| **Pruebas y verificación** | Implementado | **50 pruebas** en Flutter (`flutter test`), **22 pruebas** de backend IA (`node --test evals/ask.test.mjs`) y scripts SQL de verificación. |
+| **Pruebas y verificación** | Implementado | **124 pruebas** en Flutter (`flutter test`), pruebas de backend IA (`node --test evals/ask.test.mjs evals/ask_v2.test.mjs`) y scripts SQL de verificación. |
 
 ---
 
@@ -85,12 +85,13 @@ jalisco_como_vamos/
 │   │   ├── 013_ask_reader.sql              # Autorización de lectores (jcv_ask_authorized)
 │   │   ├── 014_delete_account.sql          # Limpieza de datos privados y FK donativos
 │   │   ├── 015_ask_rate_limit.sql          # Cuota por usuario para IA (10/min, 100/día)
-│   │   └── 015_tec_survey.sql              # Instrumento Tec, envío y RPCs agregadas
+│   │   ├── 015_tec_survey.sql              # Instrumento Tec, envío y RPCs agregadas
+│   │   └── 016_public_aggregates.sql       # Consulta abierta de agregados AMG y Tec (anon/authenticated)
 │   ├── inspect_ask_backend.sql
 │   ├── test_ask_authorized.sql
 │   ├── test_ask_rate_limit.sql
 │   └── test_tec_survey.sql
-├── test/                                   # 50 pruebas unitarias y de widgets en Flutter
+├── test/                                   # 124 pruebas unitarias y de widgets en Flutter
 ├── ASK.md
 ├── DEMO_HOY.md
 ├── pubspec.yaml
@@ -158,6 +159,7 @@ Sobre la base base de JCV (catálogos, AMG y tabla `jcv_private.lectores` con co
 | 4 | `014_delete_account.sql` | `ON DELETE SET NULL` en donativos y RPC `jcv_delete_account_data(uuid)`. |
 | 5 | `015_ask_rate_limit.sql` | Tabla `jcv_private.ask_uso` y RPC `jcv_ask_consumir()`. |
 | 6 | `015_tec_survey.sql` | Instrumento Tec, `jcv_tec_active_instrument`, `jcv_tec_my_receipt`, `jcv_tec_submit`, `jcv_tec_dimension` y `jcv_tec_resumen`. |
+| 7 | `016_public_aggregates.sql` | Abre la lectura de agregados AMG/Tec y el instrumento activo a `anon` y `authenticated` (manteniendo `n >= 30` y restringiendo `jcv_tec_submit` a `@tec.mx` verificados). |
 
 > **Importante sobre la encuesta Tec:** `015_tec_survey.sql` inserta inicialmente el instrumento en `status = 'draft'`. Para que la app habilite el botón **"Enviar respuestas"** en **Participa**, la fila correspondiente en `jcv_private.tec_instruments` debe tener `status = 'approved'`, `approved_by`, `approved_at` y textos finales sin la palabra `"borrador"` ni marcadores entre corchetes `[...]`.
 
@@ -225,11 +227,11 @@ Ejecuta toda la batería de pruebas locales desde la raíz del proyecto:
 # Análisis estático de Dart/Flutter
 flutter analyze --no-pub
 
-# 50 pruebas unitarias y de widgets (privacidad, donativos, auth, instrumento Tec, ask UI)
+# 124 pruebas unitarias y de widgets (privacidad, donativos, auth, instrumento Tec, ask UI)
 flutter test --no-pub
 
-# 22 pruebas de lógica, seguridad y anti-alucinación de la Edge Function `ask`
-node --test evals/ask.test.mjs
+# Pruebas de lógica, seguridad y anti-alucinación de la Edge Function `ask`
+node --test evals/ask.test.mjs evals/ask_v2.test.mjs
 ```
 
 Y en **Supabase → SQL Editor**, puedes ejecutar los scripts de comprobación en frío (sin alterar datos):

@@ -35,4 +35,22 @@ void main() {
     await abrir(tester, aviso: 'No se pudo recuperar la sesión.');
     expect(find.text('No se pudo recuperar la sesión.'), findsOneWidget);
   });
+
+  testWidgets('aclara que ver y comparar datos no requiere cuenta y valida correo Tec', (
+    tester,
+  ) async {
+    await abrir(tester);
+    expect(
+      find.textContaining('No necesitas cuenta para ver ni comparar los datos'),
+      findsOneWidget,
+    );
+    await tester.ensureVisible(find.text('Crear cuenta Tec'));
+    await tester.tap(find.text('Crear cuenta Tec'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).at(2), 'persona@gmail.com');
+    await tester.enterText(find.byType(TextFormField).at(3), 'clave-larga-1234');
+    await tester.tap(find.widgetWithText(FilledButton, 'Crear cuenta Tec'));
+    await tester.pump();
+    expect(find.text('Usa tu correo institucional Tec.'), findsOneWidget);
+  });
 }
