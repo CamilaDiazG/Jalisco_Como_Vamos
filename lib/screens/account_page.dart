@@ -289,14 +289,17 @@ class _AccountPageState extends State<AccountPage> {
                 const SizedBox(height: Espacio.xl),
                 const AvisoEnLinea(
                   tipo: TipoAviso.info,
-                  titulo: '¿Quieres responder la encuesta Tec?',
+                  titulo: 'Crea una cuenta o inicia sesión',
                   mensaje:
-                      'Solo necesitas una cuenta con correo institucional @tec.mx verificado para enviar la encuesta, consultar con IA o registrar donativos.',
+                      'Puedes crear una cuenta con cualquier correo para '
+                      'consultar con IA y registrar donativos, o usar un '
+                      'correo @tec.mx para responder la encuesta Tec. '
+                      'Entras al instante, sin aprobación.',
                 ),
                 const SizedBox(height: Espacio.l),
                 FilledButton(
                   onPressed: _busy ? null : _abrirLogin,
-                  child: const Text('Iniciar sesión o crear cuenta Tec'),
+                  child: const Text('Iniciar sesión o crear cuenta'),
                 ),
                 if (_error != null) ...[
                   const SizedBox(height: Espacio.l),

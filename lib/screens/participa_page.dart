@@ -271,8 +271,8 @@ class _ParticipaPageState extends State<ParticipaPage> {
                         ),
                       if (state.published && receipt == null && !loggedIn) ...[
                         _notice(
-                          'Correo institucional Tec verificado requerido para enviar',
-                          'Puedes ver los resultados y revisar las preguntas sin iniciar sesión. Para enviar tus respuestas inicia sesión o crea una cuenta @tec.mx verificada.',
+                          'Cuenta @tec.mx requerida para enviar',
+                          'Puedes ver los resultados y revisar las preguntas sin iniciar sesión. Para enviar tus respuestas inicia sesión o crea una cuenta con tu correo @tec.mx.',
                           tipo: TipoAviso.info,
                         ),
                         FilledButton.icon(

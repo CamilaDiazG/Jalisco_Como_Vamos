@@ -36,7 +36,7 @@ void main() {
     expect(find.text('No se pudo recuperar la sesión.'), findsOneWidget);
   });
 
-  testWidgets('aclara que ver y comparar datos no requiere cuenta y valida correo Tec', (
+  testWidgets('permite crear cuenta general y valida correo Tec en modo Tec', (
     tester,
   ) async {
     await abrir(tester);
@@ -44,10 +44,24 @@ void main() {
       find.textContaining('No necesitas cuenta para ver ni comparar los datos'),
       findsOneWidget,
     );
-    await tester.ensureVisible(find.text('Crear cuenta Tec'));
-    await tester.tap(find.text('Crear cuenta Tec'));
+
+    // 1. Modo Crear cuenta (cualquier correo): acepta gmail, solo rechaza contraseña corta
+    await tester.ensureVisible(find.text('Crear cuenta'));
+    await tester.tap(find.text('Crear cuenta'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).at(2), 'persona@gmail.com');
+    await tester.enterText(find.byType(TextFormField).at(3), '1234');
+    await tester.tap(find.widgetWithText(FilledButton, 'Crear cuenta'));
+    await tester.pump();
+    expect(find.text('Usa tu correo institucional Tec.'), findsNothing);
+    expect(
+      find.text('Crea una contraseña de al menos 8 caracteres.'),
+      findsOneWidget,
+    );
+
+    // 2. Cambiar a modo Correo Tec dentro del mismo panel: exige @tec.mx
+    await tester.tap(find.text('Correo Tec'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).at(3), 'clave-larga-1234');
     await tester.tap(find.widgetWithText(FilledButton, 'Crear cuenta Tec'));
     await tester.pump();

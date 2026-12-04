@@ -76,11 +76,18 @@ class _LoginPageState extends State<LoginPage> {
     contenido: (_) => _RecuperarContrasena(correoInicial: _correo.text.trim()),
   );
 
-  void _crearCuentaTec() => mostrarPanel<void>(
-    context,
-    titulo: 'Crear cuenta Tec',
-    contenido: (_) => const _RegistroTec(),
-  );
+  Future<void> _abrirRegistro(_TipoCuenta tipoInicial) async {
+    final entro = await mostrarPanel<bool>(
+      context,
+      titulo: tipoInicial == _TipoCuenta.tec
+          ? 'Crear cuenta Tec'
+          : 'Crear cuenta',
+      contenido: (_) => _RegistroCuenta(tipoInicial: tipoInicial),
+    );
+    if (entro == true && mounted && Navigator.of(context).canPop()) {
+      Navigator.of(context).pop(true);
+    }
+  }
 
   Widget _avisoError() {
     final error = _error ?? widget.aviso;
@@ -259,17 +266,30 @@ class _LoginPageState extends State<LoginPage> {
                                       ),
                               ),
                             ),
-                            const SizedBox(height: Espacio.s),
+                            const SizedBox(height: Espacio.m),
+                            Text(
+                              '¿Aún no tienes cuenta? Entra al instante, sin aprobación:',
+                              textAlign: TextAlign.center,
+                              style: estilo(13, color: Marca.secundario),
+                            ),
+                            const SizedBox(height: Espacio.xs),
                             Wrap(
                               alignment: WrapAlignment.center,
                               crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: Espacio.s,
                               children: [
-                                Text(
-                                  '¿Eres del Tec y quieres participar?',
-                                  style: estilo(14, color: Marca.secundario),
+                                OutlinedButton(
+                                  onPressed: _ocupado
+                                      ? null
+                                      : () => _abrirRegistro(
+                                          _TipoCuenta.general,
+                                        ),
+                                  child: const Text('Crear cuenta'),
                                 ),
                                 TextButton(
-                                  onPressed: _ocupado ? null : _crearCuentaTec,
+                                  onPressed: _ocupado
+                                      ? null
+                                      : () => _abrirRegistro(_TipoCuenta.tec),
                                   child: const Text('Crear cuenta Tec'),
                                 ),
                               ],
@@ -409,20 +429,27 @@ class _RecuperarContrasenaState extends State<_RecuperarContrasena> {
   }
 }
 
-class _RegistroTec extends StatefulWidget {
-  const _RegistroTec();
+enum _TipoCuenta { general, tec }
+
+class _RegistroCuenta extends StatefulWidget {
+  final _TipoCuenta tipoInicial;
+  const _RegistroCuenta({required this.tipoInicial});
 
   @override
-  State<_RegistroTec> createState() => _RegistroTecState();
+  State<_RegistroCuenta> createState() => _RegistroCuentaState();
 }
 
-class _RegistroTecState extends State<_RegistroTec> {
+class _RegistroCuentaState extends State<_RegistroCuenta> {
   final _form = GlobalKey<FormState>();
   final _correo = TextEditingController();
   final _password = TextEditingController();
+  late _TipoCuenta _tipo = widget.tipoInicial;
   bool _ocupado = false;
+  bool _ocultarPassword = true;
   bool _creada = false;
   String? _error;
+
+  bool get _esTec => _tipo == _TipoCuenta.tec;
 
   @override
   void dispose() {
@@ -433,17 +460,23 @@ class _RegistroTecState extends State<_RegistroTec> {
 
   Future<void> _crear() async {
     if (_ocupado || !_form.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
     setState(() {
       _ocupado = true;
       _error = null;
     });
     try {
-      await Supabase.instance.client.auth.signUp(
+      final respuesta = await Supabase.instance.client.auth.signUp(
         email: _correo.text.trim().toLowerCase(),
         password: _password.text,
       );
       _password.clear();
-      if (mounted) setState(() => _creada = true);
+      if (!mounted) return;
+      if (respuesta.session != null) {
+        Navigator.pop(context, true);
+      } else {
+        setState(() => _creada = true);
+      }
     } on AuthException catch (error) {
       if (mounted) setState(() => _error = mensajeAuth(error));
     } catch (_) {
@@ -463,14 +496,14 @@ class _RegistroTecState extends State<_RegistroTec> {
         children: [
           const AvisoEnLinea(
             tipo: TipoAviso.exito,
-            titulo: 'Revisa tu correo Tec',
+            titulo: 'Cuenta creada',
             mensaje:
-                'Te enviamos un enlace de verificación. Confirma tu correo '
-                'antes de iniciar sesión y enviar la encuesta.',
+                'Tu cuenta quedó lista. Ahora puedes iniciar sesión con tu '
+                'correo y contraseña.',
           ),
           const SizedBox(height: Espacio.xl),
           FilledButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.pop(context, false),
             child: const Text('Entendido'),
           ),
         ],
@@ -481,27 +514,58 @@ class _RegistroTecState extends State<_RegistroTec> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          SegmentedButton<_TipoCuenta>(
+            segments: const [
+              ButtonSegment(
+                value: _TipoCuenta.general,
+                label: Text('Correo personal'),
+                icon: Icon(Icons.person_outline, size: 18),
+              ),
+              ButtonSegment(
+                value: _TipoCuenta.tec,
+                label: Text('Correo Tec'),
+                icon: Icon(Icons.school_outlined, size: 18),
+              ),
+            ],
+            selected: {_tipo},
+            onSelectionChanged: _ocupado
+                ? null
+                : (selection) => setState(() {
+                    _tipo = selection.first;
+                    _error = null;
+                  }),
+          ),
+          const SizedBox(height: Espacio.m),
           Text(
-            'Usa tu correo institucional @tec.mx para verificar tu cuenta y responder la encuesta de bienestar Tec.',
-            style: estilo(15, color: Marca.secundario),
+            _esTec
+                ? 'Usa tu correo institucional @tec.mx para entrar al instante y poder responder la encuesta de bienestar Tec, consultar con IA o donar.'
+                : 'Usa cualquier correo electrónico para entrar al instante, consultar con IA y registrar donativos (sin aprobación).',
+            style: estilo(14, color: Marca.secundario),
           ),
           const SizedBox(height: Espacio.l),
-          const EtiquetaCampo('Correo Tec'),
+          EtiquetaCampo(_esTec ? 'Correo Tec' : 'Correo electrónico'),
           TextFormField(
             controller: _correo,
             enabled: !_ocupado,
             keyboardType: TextInputType.emailAddress,
             autocorrect: false,
             style: estilo(16),
-            decoration: const InputDecoration(hintText: 'a01234567@tec.mx'),
+            decoration: InputDecoration(
+              hintText: _esTec ? 'a01234567@tec.mx' : 'nombre@correo.com',
+            ),
             validator: (value) {
               final correo = value?.trim().toLowerCase() ?? '';
+              if (correo.isEmpty) return 'Escribe tu correo.';
               if (!_correoValido(correo)) {
-                return 'Revisa tu correo. Debe tener el formato nombre@tec.mx.';
+                return _esTec
+                    ? 'Revisa tu correo. Debe tener el formato nombre@tec.mx.'
+                    : 'Revisa tu correo. Debe tener el formato nombre@correo.com.';
               }
-              final dominio = correo.split('@').last;
-              if (dominio != 'tec.mx' && !dominio.endsWith('.tec.mx')) {
-                return 'Usa tu correo institucional Tec.';
+              if (_esTec) {
+                final dominio = correo.split('@').last;
+                if (dominio != 'tec.mx' && !dominio.endsWith('.tec.mx')) {
+                  return 'Usa tu correo institucional Tec.';
+                }
               }
               return null;
             },
@@ -511,13 +575,30 @@ class _RegistroTecState extends State<_RegistroTec> {
           TextFormField(
             controller: _password,
             enabled: !_ocupado,
-            obscureText: true,
+            obscureText: _ocultarPassword,
             autocorrect: false,
             enableSuggestions: false,
             style: estilo(16),
-            decoration: const InputDecoration(hintText: 'Mínimo 12 caracteres'),
-            validator: (value) => (value ?? '').length < 12
-                ? 'Crea una contraseña de al menos 12 caracteres.'
+            decoration: InputDecoration(
+              hintText: 'Mínimo 8 caracteres',
+              suffixIcon: IconButton(
+                tooltip: _ocultarPassword
+                    ? 'Mostrar contraseña'
+                    : 'Ocultar contraseña',
+                onPressed: _ocupado
+                    ? null
+                    : () => setState(
+                        () => _ocultarPassword = !_ocultarPassword,
+                      ),
+                icon: Icon(
+                  _ocultarPassword
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                ),
+              ),
+            ),
+            validator: (value) => (value ?? '').length < 8
+                ? 'Crea una contraseña de al menos 8 caracteres.'
                 : null,
           ),
           if (_error != null) ...[
@@ -527,7 +608,11 @@ class _RegistroTecState extends State<_RegistroTec> {
           const SizedBox(height: Espacio.xl),
           FilledButton(
             onPressed: _ocupado ? null : _crear,
-            child: Text(_ocupado ? 'Creando…' : 'Crear cuenta Tec'),
+            child: Text(
+              _ocupado
+                  ? 'Creando…'
+                  : (_esTec ? 'Crear cuenta Tec' : 'Crear cuenta'),
+            ),
           ),
         ],
       ),
